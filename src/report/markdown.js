@@ -3,6 +3,7 @@ import { badgeMarkdown } from './badge.js';
 import { countryInfo } from '../jurisdiction.js';
 import { renderFixPrompt } from './prompt.js';
 import { pct } from '../score.js';
+import { siteTypeText } from '../util.js';
 
 const STATUS = { pass: 'PASS', partial: 'PARTIAL', fail: 'FAIL', manual: 'MANUAL', na: 'N/A' };
 const SEV = { critical: 'CRITICAL', high: 'HIGH', medium: 'MEDIUM', low: 'LOW', info: 'INFO' };
@@ -33,7 +34,7 @@ export function renderMarkdown(r) {
   p();
   p(`- **Target:** ${r.target.finalUrl} (HTTP ${r.target.status})`);
   p(`- **Scope:** live site, passive checks only (what a normal visit loads, plus robots.txt, sitemap, security.txt, llms.txt, one 404 probe, TLS and DNS)${r.repo ? `, plus the repository at ${r.repo}` : ''}. No logins, form submissions, wordlists or attack payloads.`);
-  p(`- **Site type:** ${r.siteTypes.join(', ')}${r.stack ? `. Stack: ${r.stack}` : ''}`);
+  p(`- **Site type:** ${siteTypeText(r)}${r.stack ? `. Stack: ${r.stack}` : ''}`);
   p(`- **Examined:** ${r.examined.join('; ')}`);
   p(`- **Tooling:** KagiCyber ${r.tool.version}, rules ${r.tool.rules} (${r.profile} profile, ${r.requests} requests, ${(r.durationMs / 1000).toFixed(1)} s${r.browser?.ran ? ', real-browser test' : ''})`);
   p(`- **Rule sets:** EU baseline (${checks.length} checks)${sets.map((x) => `, ${x.name} (${x.results.length})`).join('')}`);

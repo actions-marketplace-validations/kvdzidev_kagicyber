@@ -29,6 +29,14 @@ export function spawnNpm(args, opts = {}) {
 
 export const uniq = (arr) => [...new Set(arr)];
 
+/** "shop (cart link /koszyk, "do koszyka"), saas (...)": the site types with the evidence that chose them. */
+export function siteTypeText(r) {
+  return (r.siteTypes || []).map((t) => {
+    const why = r.siteTypeSignals?.[t];
+    return why?.length ? `${t} (${why.slice(0, 2).join(', ')})` : t;
+  }).join(', ');
+}
+
 export function truncate(s, n = 160) {
   if (s == null) return '';
   s = stripControl(s);

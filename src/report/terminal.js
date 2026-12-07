@@ -1,4 +1,4 @@
-import { truncate } from '../util.js';
+import { truncate, siteTypeText } from '../util.js';
 import { pct } from '../score.js';
 
 const useColor = () => !process.env.NO_COLOR && process.stdout.isTTY && process.env.TERM !== 'dumb';
@@ -42,7 +42,7 @@ export function renderTerminal(r, { verbose = false } = {}) {
   p();
   const jur = r.jurisdictions.list.length ? r.jurisdictions.list.map((j) => `${j.name} (${j.confidence})`).join(', ') : 'no clear signals, EU baseline';
   p(`  ${c.dim('Jurisdictions')}  ${jur}${r.jurisdictions.eu ? ', EU' : ''}`);
-  p(`  ${c.dim('Site type')}      ${r.siteTypes.join(', ')}${r.stack ? c.grey(`  (${r.stack})`) : ''}`);
+  p(`  ${c.dim('Site type')}      ${siteTypeText(r)}${r.stack ? c.grey(`  (${r.stack})`) : ''}`);
   p();
   const line = (n, label, score, extra) => p(`  ${n}. ${c.bold(pad(label, 11))} ${scoreCol(score)(c.bold(pad(score == null ? '-' : `${score}/100`, 8)))} ${bar(score)}  ${c.grey(extra)}`);
   line(1, 'Compliance', r.scores.compliance, `coverage ${pct(r.scores.complianceCoverage)}`);
@@ -105,6 +105,7 @@ export function renderTerminal(r, { verbose = false } = {}) {
   }
   p(c.grey(`  Not run: ${r.notRun.join(' ')}`));
   p(c.grey('  Not legal advice. Scores are heuristics to track progress, not a certification.'));
+  p(c.grey('  Other formats: --json (stdout) or --json audit.json, --md report.md, --html report.html, --sarif, --junit; --verbose lists passing rows.'));
   p(c.grey(`  Monthly monitoring: ${r.links.monitoring}`));
   p();
   return L.join('\n');

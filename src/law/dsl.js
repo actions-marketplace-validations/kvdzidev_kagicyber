@@ -21,6 +21,12 @@
  *   trigger   regex: the rule is N/A unless it matches site text
  *   missing   status when not found: 'fail' (default) | 'partial' | 'manual'
  *   verify    true when the requirement still needs confirmation in a primary source
+ *   entity    'krs' | 'capital': only for an operator whose own legal form is entered in the KRS / must state its
+ *             share capital (see src/law/entity.js); N/A for sole traders, for other forms and when the
+ *             operator's form is not found (a company named elsewhere on the site, e.g. a payment operator, does not count)
+ *   withdrawal 'info' | 'form': a rule about the right of withdrawal. When the site says the right does not apply
+ *             to its products (e.g. personalised goods), 'info' passes (that statement is the required
+ *             information) and 'form' becomes MANUAL (a form is only needed for goods one can withdraw from)
  */
 export const link = (...keywords) => ({ type: 'link', keywords });
 export const text = (pattern, where = 'any') => ({ type: 'text', patterns: [].concat(pattern), where });
@@ -34,6 +40,10 @@ export const browserReject = () => ({ type: 'browser-reject' });
 export const noFinding = (title) => ({ type: 'no-finding', title });
 export const linkParam = (pattern) => ({ type: 'link-param', pattern });
 export const manual = (how) => ({ type: 'manual', how });
+/** Operator's legal name: a company form next to operator data, or a sole trader (no form needed). */
+export const legalForm = (pattern) => ({ type: 'legal-form', patterns: [pattern] });
+/** Polish register entry: KRS number for KRS entities; sole traders are identified by the NIP (CEIDG). */
+export const plRegistry = (pattern) => ({ type: 'pl-registry', patterns: [pattern] });
 
 export function R(id, title, weight, basis, check, fix, opt = {}) {
   return {
@@ -48,6 +58,8 @@ export function R(id, title, weight, basis, check, fix, opt = {}) {
     missing: opt.missing || 'fail',
     verify: !!opt.verify,
     note: opt.note || null,
+    entity: opt.entity || null,
+    withdrawal: opt.withdrawal || null,
   };
 }
 

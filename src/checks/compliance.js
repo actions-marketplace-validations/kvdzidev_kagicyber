@@ -121,17 +121,57 @@ function check(id, key, title, weight, status, evidence, basis, fix) {
 
 /** Site type hints used to pick the site-type checklists. */
 export function siteTypes(ev) {
-  const text = `${ev.html.text} ${ev.html.links.map((l) => `${l.text} ${l.href}`).join(' ')}`.toLowerCase();
+  return detectSiteTypes(ev).types;
+}
+
+/**
+ * Site types with the evidence for each. One weak hint is never enough: a /checkout link (a SaaS subscription), a
+ * Product schema (used for ratings), "WooCommerce" in the markup or a customer login on a shop do not make a shop or
+ * a SaaS on their own, and the wrong checklist would fill the report with requirements that do not apply.
+ * @returns {{types:string[], signals:Record<string,string[]>}}
+ */
+export function detectSiteTypes(ev) {
+  const text = (ev.html.text || '').toLowerCase();
+  const hrefs = ev.html.links.map((l) => (l.href || '').toLowerCase());
+  const linkTexts = ev.html.links.map((l) => (l.text || '').toLowerCase()).join(' | ');
   const markup = (ev.rawHtml || '').slice(0, 400000).toLowerCase();
-  const types = [];
-  const shop =
-    /add[- ]to[- ]cart|do koszyka|dodaj do koszyka|in den warenkorb|ajouter au panier|añadir al carrito|aggiungi al carrello|\/checkout\b|\/cart\b|\/koszyk\b|\/warenkorb\b/.test(text) ||
-    /cdn\.shopify\.com|woocommerce|prestashop|mage\/|magento|"@type"\s*:\s*"product"/.test(markup);
-  if (shop) types.push('shop');
-  if (/sign ?up|log ?in\b|zaloguj|załóż konto|zarejestruj się|registrieren|anmelden|s'inscrire|crear cuenta|free trial|start trial|\/pricing\b|app\.[a-z0-9-]+\.[a-z]{2,}|\/dashboard\b/.test(text)) types.push('saas');
+  const signals = { shop: [], saas: [], fintech: [] };
+  const found = (type, strong, re, haystack, label) => {
+    const m = haystack.match(re);
+    if (m) signals[type].push({ strong, why: label || `"${m[0].trim().slice(0, 40)}"` });
+    return !!m;
+  };
+  const hrefHit = (re) => hrefs.find((h) => re.test(h));
+
+  // Shop: an add-to-cart control, a cart link or a shop platform is enough; otherwise two weak hints.
+  found('shop', true, /add[- ]to[- ](cart|basket|bag)|do koszyka|dodaj do koszyka|in den warenkorb|ajouter au panier|añadir al carrito|aggiungi al carrello|in winkelwagen/, `${text} ${linkTexts}`);
+  const cart = hrefHit(/\/(cart|basket|koszyk|warenkorb|panier|carrito|carrello|winkelwagen)(\/|\?|#|$)/);
+  if (cart) signals.shop.push({ strong: true, why: `cart link ${cart.replace(/^https?:\/\/[^/]+/, '')}` });
+  found('shop', true, /cdn\.shopify\.com|prestashop|magento|mage\/cookies|shoper\.pl|idosell|wc-ajax=add_to_cart|add_to_cart_button/, markup, 'shop platform in the page code');
+  found('shop', false, /"@type"\s*:\s*"product"[\s\S]{0,600}"offers"/, markup, 'Product schema with offers');
+  found('shop', false, /\d+[.,]\d{2}\s?(zł|pln|€|eur|£|gbp|chf|kč|\$)|(€|£|\$)\s?\d+[.,]\d{2}/, text, 'prices');
+  found('shop', false, /woocommerce/, markup, 'WooCommerce');
+
+  // SaaS: a trial, plans/pricing or an app subdomain; a login alone (every shop has one) is only a weak hint.
+  found('saas', true, /free trial|start (your |a )?(free )?trial|try (it )?(for )?free|bezpłatn\p{L}* (okres )?(próbn|test)|darmow\p{L}* (okres )?próbn|wypróbuj za darmo|kostenlos testen|essai gratuit|prueba gratuita|prova gratuita/u, `${text} ${linkTexts}`);
+  const app = hrefHit(/^https?:\/\/(app|dashboard|console|portal)\.[a-z0-9-]+\.[a-z.]{2,}/);
+  if (app) signals.saas.push({ strong: true, why: `app link ${app.replace(/\/.*$/, '').replace(/^https?:\/\//, '')}` });
+  const pricing = hrefHit(/\/(pricing|plans|plany|preise|tarifs|precios|prezzi)(\/|\?|#|$)/);
+  if (pricing) signals.saas.push({ strong: true, why: `pricing link ${pricing.replace(/^https?:\/\/[^/]+/, '')}` });
+  found('saas', false, /sign ?up|log ?in\b|zaloguj|załóż konto|zarejestruj się|registrieren|anmelden|s'inscrire|crear cuenta/u, `${text} ${linkTexts}`);
+  found('saas', false, /(per|\/)\s?(month|mo)\b|miesięcznie|\/\s?mies|monatlich|par mois|al mes/u, text, 'monthly prices');
+
   const fin = ['\\bapr\\b', 'rrso', '\\btaeg\\b', 'loan', 'kredyt', 'pożyczk', 'darlehen', 'préstamo', 'investing', 'crypto', 'kryptowalut', 'brokerage', 'insurance', 'ubezpiecz', 'leasing'].filter((w) => new RegExp(w).test(text));
-  if (fin.length >= 2) types.push('fintech');
-  return types.length ? types : ['company'];
+  if (fin.length >= 2) signals.fintech.push(...fin.slice(0, 3).map((w) => ({ strong: true, why: `"${w.replace(/\\b/g, '')}"` })));
+
+  const strongCount = (t) => signals[t].filter((s) => s.strong).length;
+  const types = [];
+  if (strongCount('shop') >= 1 || signals.shop.length >= 2) types.push('shop');
+  // A shop's customer account and price list are not a SaaS: a shop also needs a strong SaaS sign of its own.
+  if (strongCount('saas') >= 1 && (signals.saas.length >= 2 || (!types.includes('shop') && strongCount('saas') >= 1))) types.push('saas');
+  if (signals.fintech.length) types.push('fintech');
+  const why = Object.fromEntries(types.map((t) => [t, signals[t].map((s) => s.why)]));
+  return types.length ? { types, signals: why } : { types: ['company'], signals: { company: ['no shop, SaaS or fintech signals'] } };
 }
 
 /**

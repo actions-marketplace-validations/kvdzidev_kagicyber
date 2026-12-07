@@ -1,12 +1,13 @@
-import { R, link, text, count, signal, lang, absent, inventory, browserReject, manual, P } from './dsl.js';
+import { R, link, text, count, signal, lang, absent, inventory, browserReject, manual, legalForm, P } from './dsl.js';
 
 /** EU horizontal law: extended checklist on top of the 14 core checks (restated rules are folded into the core). */
 export const EU = [
   // A1 - operator identification (E-Commerce Directive 2000/31/EC art. 5)
-  R('EU-A1a', 'Operator legal name and legal form shown', 2, 'Directive 2000/31/EC art. 5(1)(a)',
-    // Case-sensitive: "limited edition", "a.s.a.p." or "sas" in prose are not legal forms.
-    text('(?c)sp\\.\\s?z\\s?o\\.?\\s?o|[Ss]p\\. z o\\.o\\.|(?<![A-Za-z.])S\\.A\\.(?![A-Za-z])|\\bGmbH\\b|\\bAG\\b|\\bUG\\b|\\bSARL\\b|\\bSAS\\b|\\bS\\.r\\.l\\.|\\bS\\.p\\.A\\.|\\bS\\.L\\.|\\bB\\.V\\.|\\bN\\.V\\.|\\bLtd\\b|\\b(Limited|LIMITED)\\b(?! (edition|time|offer|stock|warranty|liability|to|access|number))|\\bLLC\\b|\\bInc\\.|\\bs\\.r\\.o\\.|(?<![A-Za-z.])a\\.s\\.(?![A-Za-z.])|\\bKft\\.|\\bOÜ\\b|\\bUAB\\b|\\bSIA\\b|\\bApS\\b|\\bA/S\\b|\\bOy\\b(?!-)|[Dd]ziałalność gospodarcz|[Jj]ednoosobow|Einzelunternehm|[Ee]ntreprise individuelle|[Aa]uto-entrepreneur'),
-    'State the full legal name including the legal form (e.g. "Example sp. z o.o.").'),
+  R('EU-A1a', 'Operator legal name shown (with the legal form for companies)', 2, 'Directive 2000/31/EC art. 5(1)(a)',
+    // Case-sensitive: "limited edition", "a.s.a.p." or "sas" in prose are not legal forms. Only the operator's own
+    // form counts (src/law/entity.js); a sole trader has no form and needs the owner's name instead.
+    legalForm('(?c)sp\\.\\s?z\\s?o\\.?\\s?o|[Ss]p\\. z o\\.o\\.|(?<![A-Za-z.])S\\.A\\.(?![A-Za-z])|\\bGmbH\\b|\\bAG\\b|\\bUG\\b|\\bSARL\\b|\\bSAS\\b|\\bS\\.r\\.l\\.|\\bS\\.p\\.A\\.|\\bS\\.L\\.|\\bB\\.V\\.|\\bN\\.V\\.|\\bLtd\\b|\\b(Limited|LIMITED)\\b(?! (edition|time|offer|stock|warranty|liability|to|access|number))|\\bLLC\\b|\\bInc\\.|\\bs\\.r\\.o\\.|(?<![A-Za-z.])a\\.s\\.(?![A-Za-z.])|\\bKft\\.|\\bOÜ\\b|\\bUAB\\b|\\bSIA\\b|\\bApS\\b|\\bA/S\\b|\\bOy\\b(?!-)|[Dd]ziałalność gospodarcz|[Jj]ednoosobow|Einzelunternehm|[Ee]ntreprise individuelle|[Aa]uto-entrepreneur'),
+    'Companies: state the full legal name including the legal form (e.g. "Example sp. z o.o."). Sole traders: the owner\'s first and last name with the business name; no legal form is needed.'),
   R('EU-A1b', 'Geographic address of the operator', 3, 'Directive 2000/31/EC art. 5(1)(b)',
     text('(\\bul\\.|ulica|\\bal\\.|aleja|\\bplac\\b|straße|strasse|\\bstr\\.|\\brue\\b|avenue|\\bvia\\b|calle|street|\\broad\\b|\\bweg\\b|\\blaan\\b|gasse)\\s*[\\p{L}\\d .\'-]{2,40}\\d|\\b\\d{2}-\\d{3}\\s+\\p{L}{3,}'),
     'Publish a full postal address (street, number, postcode, city, country), a P.O. box is not enough.'),
@@ -108,13 +109,13 @@ export const SHOP = [
     count({ where: 'any', groups: [
       ['14-day period', '14 (dni|days|tage|jours|días|giorni|dagen|dias|päivää|dagar)|czternast'],
       ['withdrawal', 'odstąpi|odstapi|withdraw|cancel|widerruf|rétractation|desistimiento|recesso|herroeping|livre resolução|peruutus|ångerrätt'],
-    ] }), 'Explain the 14-day withdrawal right, how to exercise it, return costs and exceptions.', { applies: 'shop' }),
+    ] }), 'Explain the 14-day withdrawal right, how to exercise it, return costs and exceptions. For goods without that right (e.g. personalised products), say clearly that it does not apply.', { applies: 'shop', withdrawal: 'info' }),
   R('SHOP-03', 'Model withdrawal form provided', 2, 'Directive 2011/83/EU Annex I(B)',
     text('formularz(a)? odstąpienia|wzór formularza|model withdrawal form|withdrawal form|muster-widerrufsformular|widerrufsformular|formulaire (type )?de rétractation|formulario de desistimiento|modulo (tipo )?di recesso|modelformulier'),
-    'Provide the model withdrawal form from Annex I(B) of the Consumer Rights Directive.', { applies: 'shop' }),
+    'Provide the model withdrawal form from Annex I(B) of the Consumer Rights Directive.', { applies: 'shop', withdrawal: 'form' }),
   R('SHOP-04', 'Online withdrawal function ("withdraw from contract here")', 3, 'Directive (EU) 2023/2673, new CRD art. 11a - applies from 19 Jun 2026',
     link('odstąp od umowy', 'odstąpienie od umowy tutaj', 'withdraw from contract', 'withdraw from the contract', 'vertrag widerrufen', 'widerruf erklären', 'se rétracter', 'rétractation', 'desistir del contrato', 'recedere dal contratto', 'herroepen'),
-    'Add a clearly labelled withdrawal function (e.g. "Withdraw from contract here" → "Confirm withdrawal") with an acknowledgement on a durable medium.', { applies: 'shop' }),
+    'Add a clearly labelled withdrawal function (e.g. "Withdraw from contract here" → "Confirm withdrawal") with an acknowledgement on a durable medium.', { applies: 'shop', withdrawal: 'form' }),
   R('SHOP-05', 'Price reductions show the lowest price of the last 30 days', 3, 'Directive 98/6/EC art. 6a (Omnibus)',
     text('najniższa cena z (ostatnich )?30 dni|najnizsza cena|lowest price (in|of|from|during) the (last|previous|prior) 30 days|30-day low|niedrigste(r)? (gesamt)?preis der letzten 30 tage|prix le plus bas (des|pratiqué au cours des) 30 derniers jours|precio más bajo (de|en) los últimos 30 días|prezzo più basso (degli|negli) ultimi 30 giorni|laagste prijs (van|in) de afgelopen 30 dagen'),
     'Next to every announced price reduction, show the lowest price applied in the 30 days before the reduction.', { applies: 'shop', trigger: P.discount }),

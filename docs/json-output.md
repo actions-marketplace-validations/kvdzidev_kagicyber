@@ -14,7 +14,7 @@ Set `KAGICYBER_DEBUG=1` to print the stack trace of an unexpected error.
 
 ## Top-level fields
 
-`tool`, `target`, `startedAt`, `durationMs`, `requests`, `profile`, `repo`, `siteTypes`, `tech`, `stack`, `jurisdictions`, `penaltyJurisdiction`, `scores`, `compliance` (`checks`, `sets`), `security` (`findings`), `seo` (`checks`), `inventory`, `browser`, `examined`, `notRun`, `fixFirst`, `strengths`, `ignored`, `fixPack`, `limitations`, `links`, `evidence`.
+`tool`, `target`, `startedAt`, `durationMs`, `requests`, `profile`, `repo`, `siteTypes`, `siteTypeSignals` (the evidence for each site type), `tech`, `stack`, `jurisdictions`, `penaltyJurisdiction`, `scores`, `compliance` (`checks`, `sets`), `security` (`findings`), `seo` (`checks`), `inventory`, `browser`, `examined`, `notRun`, `fixFirst`, `strengths`, `ignored`, `fixPack`, `limitations`, `links`, `evidence`.
 
 - `scores`: `compliance`, `complianceCoverage`, `complianceCore`, `security`, `grade`, `seo`, `seoCoverage`, `risk`. A score is `null` when nothing in that pillar could be verified.
 - Compliance and SEO/GEO rows: `id`, `key`, `title`, `weight`, `status` (`pass`, `partial`, `fail`, `manual`, `na`), `evidence`, `fix`, `fingerprint`; compliance rows add `basis` and `maxPenalty`, SEO rows add `why`.

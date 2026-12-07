@@ -1,4 +1,18 @@
 import { safeUrl, sameSite } from '../util.js';
+import { detectEntity } from './entity.js';
+
+/** The site says the right of withdrawal does not apply (to some or all products). */
+const WITHDRAWAL_EXCLUDED = /prawo (do )?odstąpienia (od umowy )?nie przysługuje|nie przysługuje (ci |państwu |panu |pani |konsumentowi |kupującemu |klientowi )?prawo (do )?odstąpienia|brak (jest )?(możliwości|prawa) (do )?odstąpienia|wyłączon\p{L}* (jest )?prawo (do )?odstąpienia|nie podlega(ją)? (zwrotowi|zwrotom|wymianie)|(right of withdrawal|right to withdraw|right to cancel)[^.]{0,40}(does not apply|is excluded|not available)|no right (of|to) (withdraw|cancel)|kein widerrufsrecht|widerrufsrecht besteht nicht|pas de droit de rétractation|droit de rétractation ne s'applique pas/iu;
+/** The products are made to the customer's specification (CRD art. 16(c), art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta). */
+const PERSONALISED = /spersonalizowan\p{L}*|personalizowan\p{L}*|personalizacj\p{L}*|na (indywidualne )?zamówienie|wykonan\p{L}* według (twojego |państwa )?(projektu|specyfikacji)|z (twoim|własnym) (imieniem|napisem|zdjęciem|grawerem)|grawerowan\p{L}*|z grawerem|personali[sz]ed|personali[sz]ation|custom[- ]made|made[- ]to[- ]order|made to measure|engraved|personalisiert|maßanfertigung|personnalisé/iu;
+const GRANTS_PERIOD = /\b14 (dni|days|tage|jours|días|giorni|dagen|dias)\b|czternastu dni/iu;
+const GRANTS_RIGHT = /odstąpi|odstapi|withdraw|widerruf|rétractation|desistimiento|recesso|herroeping/iu;
+
+const snippetOf = (text, re) => {
+  const m = text.match(re);
+  if (!m) return null;
+  return text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 60).replace(/\s+/g, ' ').trim();
+};
 
 const STOPWORDS = {
   pl: [' i ', ' w ', ' się ', ' oraz ', ' nie ', ' jest ', ' na ', ' z ', ' do ', ' danych '],
@@ -47,6 +61,12 @@ export function buildContext(result) {
   const pageAt = (href) => allPages.find((p) => p.url === href && !p.sameAs) || null;
   const checks = Object.fromEntries((result.compliance?.checks || []).map((c) => [c.key, c]));
   const siteLang = (ev.html?.lang || '').slice(0, 2).toLowerCase() || detectLang(home);
+  // Withdrawal: personalised products are read from the homepage only, because the standard list of exceptions in
+  // terms ("goods made to the consumer's specifications") appears in almost every shop's terms.
+  const excluded = snippetOf(texts.any, WITHDRAWAL_EXCLUDED);
+  const personalised = snippetOf(home, PERSONALISED);
+  const grants = GRANTS_PERIOD.test(texts.any) && GRANTS_RIGHT.test(texts.any);
+  const withdrawal = { excluded, personalised, grants, allExcluded: !!excluded && (!grants || !!personalised) };
   return {
     result,
     ev,
@@ -63,6 +83,8 @@ export function buildContext(result) {
     findings: result.security?.findings || [],
     jurisdictions: result.jurisdictions || { list: [], eu: false, global: true },
     triggerText: `${texts.any} ${links.map((l) => `${l.text} ${l.href}`).join(' ')}`,
+    entity: detectEntity(`${texts.imprint} ${home} ${legal}`, { host: siteHost }),
+    withdrawal,
   };
 }
 

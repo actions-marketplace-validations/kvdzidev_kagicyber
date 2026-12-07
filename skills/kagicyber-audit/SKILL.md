@@ -36,7 +36,7 @@ Check that the shell can reach the site: `curl -sS -o /dev/null -w "%{http_code}
 
 1. **Bundled with this plugin (Claude Code).** The plugin ships the CLI two folders above this skill's base directory: `node "<skill base directory>/../../bin/kagicyber.js"`. Use it when that file exists. Nothing is downloaded.
 2. **npm**, only after `npm view kagicyber repository.url` shows github.com/kvdzidev/kagicyber: `npx --yes kagicyber@1`.
-3. **A tagged GitHub release**: `npx --yes github:kvdzidev/kagicyber#v1.0.0`. Never run an untagged branch.
+3. **A tagged GitHub release**: `npx --yes github:kvdzidev/kagicyber#v1.1.0`. Never run an untagged branch.
 
 If none of these works, take the browser path below.
 
@@ -84,8 +84,12 @@ Without any browser, use the web-fetch tool for page text only, and list headers
 
 ### 4.1 Site type and jurisdiction
 
-- **Site type:** company (default), shop (cart, checkout, product schema, prices with add-to-cart), SaaS (sign-up, log in, pricing plans, app subdomain), fintech (payments, credit, investing, crypto, insurance). Use the strongest evidence; mention it.
-- **Jurisdiction** for penalties: the operator's country (address, company form such as sp. z o.o. or GmbH, VAT or registry IDs), then ccTLD (ignore .io, .co, .ai, .app, .dev), page language, currency and phone prefixes. Report a table: jurisdiction, role (operator home, target market), evidence, confidence (high, medium, low). Any EU or EEA country adds a European Union row. If nothing is clear, use EU values and say so.
+- **Site type:** company (default), shop, SaaS, fintech. Name the evidence next to the type. One weak hint is never enough:
+  - Shop: an add-to-cart control ("Dodaj do koszyka", "Add to cart"), a cart link or a shop platform; otherwise at least two of: Product schema with offers, prices, WooCommerce. A /checkout link alone is often a SaaS subscription.
+  - SaaS: a free trial, plans or pricing, or an app subdomain. A customer login on a shop is not a SaaS.
+  - Note what is sold. Personalised or made-to-order goods have no right of withdrawal (CRD art. 16(c); in Poland art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta). The site must say so before the order; when it does and every product is personalised, the withdrawal form and function rows are MANUAL ("confirm every product is excluded"), not FAIL. The standard list of exceptions in a shop's terms does not count as personalised goods.
+- **Jurisdiction** for penalties: the operator's country (address, company form such as sp. z o.o. or GmbH, VAT or registry IDs), then ccTLD (ignore .io, .co, .ai, .app, .dev), page language, currency and phone prefixes. Language tags say who a page is written for, not where the operator is: `og:locale="en_US"` and `lang="en-US"` are template defaults on sites from anywhere and are weak signals. Report a table: jurisdiction, role (operator home, target market), evidence, confidence (high, medium, low). Apply a country's module only at high or medium confidence; a low-confidence country only when nothing stronger exists. Any EU or EEA country adds a European Union row. An EU representative (GDPR art. 27) is only for an operator clearly outside the EU. If nothing is clear, use EU values and say so.
+- **Operator's legal form** (Poland in particular): only the operator's own name counts, as written next to "Sprzedawcą jest", "Administratorem jest", "©" or right before its NIP, KRS or address. Payment operators, couriers, hosting and shop-software companies named in the policies (PayU S.A., InPost sp. z o.o., cyber_Folks S.A.) are not the operator. A sole trader (jednoosobowa działalność gospodarcza, CEIDG) has no legal form and no KRS number: the owner's name, address and NIP are required; KRS, share capital and REGON are not. Companies in the KRS (sp. z o.o., S.A., partnerships, foundations) show the KRS number and registry court; a sp. z o.o. and an S.A. also their share capital (art. 206 and 374 KSH). When the form cannot be found, mark these rows MANUAL instead of FAIL.
 
 ### 4.2 Compliance checks (EU baseline)
 
@@ -93,7 +97,7 @@ Weight in brackets. Each row gets status, evidence (URL or file and a short quot
 
 | ID | Requirement | PASS when | Legal basis |
 |---|---|---|---|
-| C-01 [3] | Operator identity | Legal name, geographic address, registration or VAT ID, and e-mail are on the site (homepage, legal or contact pages, or bundles for client-rendered sites). FAIL when both address and ID are missing, otherwise PARTIAL | Directive 2000/31/EC art. 5; national law (art. 5 UŚUDE, § 5 DDG, LCEN art. 6) |
+| C-01 [3] | Operator identity | Legal name, geographic address, registration or VAT ID, and e-mail are on the site (homepage, legal or contact pages, or bundles for client-rendered sites). The ID depends on the form (see 4.1): a NIP is enough for a sole trader. FAIL when both address and ID are missing, otherwise PARTIAL | Directive 2000/31/EC art. 5; national law (art. 5 UŚUDE, § 5 DDG, LCEN art. 6) |
 | C-02 [3] | Privacy policy linked from the homepage | A privacy link exists | GDPR art. 12-13 |
 | C-03 [3] | Privacy policy loads and is readable | HTTP 200, real text, no broken encoding (`garbled` 0). A policy that only exists after JavaScript is PARTIAL | GDPR art. 12(1) |
 | C-04 [3] | Core GDPR art. 13 content | All 7: controller identity and contact, purposes, legal basis, retention, data-subject rights, complaint to a supervisory authority, recipients. 4 to 6 is PARTIAL. A form processor the site uses (`code.processors`, `forms[].processor`) but the policy does not name turns PASS into PARTIAL | GDPR art. 13(1)-(2) |

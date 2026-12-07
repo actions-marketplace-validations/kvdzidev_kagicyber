@@ -19,6 +19,8 @@ npx kagicyber audit your-site.com
 
 </div>
 
+> **New in 1.1.0:** KagiCyber stops flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
+
 > **Not legal advice.** KagiCyber produces automated indicators from public evidence. A PASS means the signal it looks for was found, not that a site is lawful. Maximum penalties are statutory ceilings, not predictions, and rows marked "(verify)" still need confirmation in a primary source. Confirm anything material with a lawyer.
 
 ---
@@ -47,14 +49,14 @@ Requires Node.js 20 or newer (Node.js 22 LTS recommended).
 npx kagicyber audit example.com
 
 # From a tagged GitHub release, without the npm registry
-npx github:kvdzidev/kagicyber#v1.0.0 audit example.com
+npx github:kvdzidev/kagicyber#v1.1.0 audit example.com
 
 # From a clone
 git clone https://github.com/kvdzidev/kagicyber.git && cd kagicyber
 node bin/kagicyber.js audit example.com
 ```
 
-The npm package is published together with the v1.0.0 GitHub release. If `npx kagicyber` reports `E404`, use the GitHub line. Global installation, the Claude Code skill and the plugin marketplace are covered in [docs/install.md](docs/install.md).
+Each npm release has a matching GitHub tag. Global installation, the Claude Code skill and the plugin marketplace are covered in [docs/install.md](docs/install.md).
 
 ## Quick start
 

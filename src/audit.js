@@ -2,7 +2,7 @@ import { Fetcher } from './http.js';
 import { collect, normalizeTarget } from './collect.js';
 import { browserConsentTest } from './browser.js';
 import { runSecurityChecks, assignIds } from './checks/security.js';
-import { runComplianceChecks, siteTypes, bundleStrings } from './checks/compliance.js';
+import { runComplianceChecks, detectSiteTypes, bundleStrings } from './checks/compliance.js';
 import { runSeoChecks } from './checks/seo.js';
 import { detectJurisdictions } from './jurisdiction.js';
 import { detectTech, stackSummary } from './tech.js';
@@ -72,8 +72,19 @@ export async function audit(target, opts = {}) {
 
   onStep('Scoring');
   const tech = detectTech(ev);
-  const types = siteTypes(ev);
-  if (opts.siteTypes?.length) for (const t of opts.siteTypes) if (!types.includes(t)) types.push(t);
+  const detected = detectSiteTypes(ev);
+  const types = [...detected.types];
+  const typeSignals = { ...detected.signals };
+  if (opts.siteTypes?.length) {
+    for (const t of opts.siteTypes) {
+      if (!types.includes(t)) types.push(t);
+      typeSignals[t] = [...(typeSignals[t] || []), 'set with --type'];
+    }
+    if (types.length > 1 && types.includes('company')) {
+      types.splice(types.indexOf('company'), 1);
+      delete typeSignals.company;
+    }
+  }
   const jurisdictions = detectJurisdictions(ev);
   const pj = penaltyJurisdiction(jurisdictions, opts.country);
   const findings = assignIds([...runSecurityChecks(ev), ...extra]);
@@ -96,6 +107,7 @@ export async function audit(target, opts = {}) {
     profile: fetcher.profile,
     repo: opts.repo || null,
     siteTypes: types,
+    siteTypeSignals: typeSignals,
     tech,
     stack: stackSummary(tech),
     jurisdictions,

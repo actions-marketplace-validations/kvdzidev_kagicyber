@@ -122,9 +122,31 @@ export function evaluateRule(rule, ctx) {
       const ungated = (ctx.inventory.trackers || []).filter((t) => !t.gated && /google/i.test(t.name));
       return ungated.length ? { status: 'partial', evidence: `Consent Mode default=denied, but Google tags load before consent (${ungated.map((t) => t.name).join(', ')}).` } : { status: 'pass', evidence: 'Consent Mode used together with tag blocking.' };
     }
+    case 'legal-form': {
+      const e = ctx.entity;
+      if (e.kind === 'company') return { status: 'pass', evidence: `Operator: "${e.evidence.slice(0, 120)}"` };
+      if (e.kind === 'sole-trader') return { status: 'manual', evidence: `Looks like a sole trader (${e.fromNip ? 'a NIP without any company form' : `"${e.evidence}"`}): the owner's first and last name with the business name are required; a company form such as sp. z o.o. is not.` };
+      const t = ctx.texts.any;
+      for (const p of c.patterns) if (rx(p).test(t)) return { status: 'manual', evidence: `A legal form appears only next to another company (${snippet(t, rx(p)).slice(0, 100)}${e.ignored.length ? `, e.g. ${e.ignored[0].slice(0, 80)}` : ''}); the operator's own name and form were not found.` };
+      return miss('No operator name with a legal form, and no sole-trader details (name and NIP), found.');
+    }
+    case 'pl-registry': {
+      const e = ctx.entity;
+      if (e.kind === 'sole-trader') return { status: 'na', evidence: 'Sole trader: entered in CEIDG, not in the KRS, and identified by the NIP (see PL-03). REGON is not required on the website.' };
+      if (e.kind !== 'company') return { status: 'manual', evidence: 'The legal form of the operator was not found: companies in the KRS must show the KRS number and registry court; sole traders only need the NIP.' };
+      if (!e.form.krs) return { status: 'na', evidence: `Operator form "${e.form.name}" is not entered in the Polish KRS.` };
+      for (const p of c.patterns) {
+        const re = rx(p);
+        if (re.test(ctx.texts.any)) return { status: 'pass', evidence: `Found: ${snippet(ctx.texts.any, re).slice(0, 140)}` };
+      }
+      return miss(`The operator is a ${e.form.name} ("${e.evidence.slice(0, 80)}"), entered in the KRS, but no KRS number was found.`);
+    }
     case 'eu-representative': {
       const top = ctx.jurisdictions.list?.[0];
-      if (!ctx.jurisdictions.eu || !top || countryInfo(top.code).eu) return { status: 'na', evidence: 'Operator appears to be in the EU (or the site does not target the EU).' };
+      // Only a clear non-EU operator needs one: a low-confidence foreign signal (an en-US language tag, a USD price)
+      // or any EU country with medium or high confidence means the operator is not established outside the EU.
+      const euOperator = (ctx.jurisdictions.list || []).some((j) => countryInfo(j.code).eu && j.confidence !== 'low');
+      if (!ctx.jurisdictions.eu || !top || countryInfo(top.code).eu || top.confidence === 'low' || euOperator) return { status: 'na', evidence: 'Operator appears to be in the EU (or the site does not target the EU).' };
       const re = rx('EU representative|representative in the (EU|European Union)|art(icle)?\\.? ?27|EU-Vertreter|représentant (dans l\'UE|européen)');
       return re.test(ctx.texts.privacy || ctx.texts.any) ? { status: 'pass', evidence: 'EU representative named.' } : { status: 'fail', evidence: `Operator signals point to ${countryInfo(top.code).name} while EU users are targeted; no EU representative named.` };
     }
@@ -138,6 +160,32 @@ export function evaluateRule(rule, ctx) {
 
 function applies(rule, ctx) {
   return rule.appliesTo.includes('all') || rule.appliesTo.some((t) => ctx.siteTypes.includes(t));
+}
+
+/** Rules that depend on the operator's legal form: N/A for sole traders, MANUAL when the form is unknown. */
+function entityGate(rule, ctx) {
+  if (!rule.entity) return null;
+  const e = ctx.entity;
+  if (e.kind === 'company' && e.form?.[rule.entity]) return null;
+  if (e.kind === 'company') return { status: 'na', evidence: `Not applicable to the operator's form (${e.form.name}).` };
+  if (e.kind === 'sole-trader') return { status: 'na', evidence: `Not applicable: the operator looks like a sole trader (${e.fromNip ? 'NIP without a company form' : `"${e.evidence}"`}).` };
+  const others = e.ignored.length ? ` Other companies named on the site (not the operator): ${e.ignored.map((s) => `"${s.slice(0, 60)}"`).join('; ')}.` : '';
+  return { status: 'na', evidence: `Not applicable: the operator's own legal form was not found.${others}` };
+}
+
+/** Withdrawal rules when the site says the right of withdrawal does not apply to its products. */
+function withdrawalOverride(rule, ctx, r) {
+  const w = ctx.withdrawal;
+  if (!rule.withdrawal || (r.status !== 'fail' && r.status !== 'partial')) return r;
+  if (w.allExcluded) {
+    const basis = 'CRD art. 16 and art. 6(1)(k); in Poland art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta for personalised goods';
+    if (rule.withdrawal === 'info') return { status: 'pass', evidence: `The site says the right of withdrawal does not apply: "${w.excluded.slice(0, 120)}". For excluded goods (${basis}) this statement is the information the law requires.` };
+    return { status: 'manual', evidence: `The site says the right of withdrawal does not apply ("${w.excluded.slice(0, 100)}")${w.personalised ? ` and sells personalised products ("${w.personalised.slice(0, 60)}")` : ''}. A withdrawal form or function is only needed for products that can be withdrawn from; confirm that every product is excluded.` };
+  }
+  if (w.personalised && !w.excluded && rule.withdrawal === 'info') {
+    return { ...r, evidence: `${r.evidence} Personalised products seen ("${w.personalised.slice(0, 60)}"): if the right of withdrawal does not apply to them (CRD art. 16(c); art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta), say so clearly before the order; that statement satisfies this row for those products.` };
+  }
+  return r;
 }
 
 function setName(code, fallback) {
@@ -179,7 +227,7 @@ export function evaluateLaw(result, opts = {}) {
         if (set.code !== 'EU') fold(core[rule.check.check].id, label, rule.basis);
         continue;
       }
-      const r = rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : evaluateRule(rule, ctx);
+      const r = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
       const row = { id: rule.id, set: set.code, title: rule.title, weight: rule.weight, status: r.status, evidence: r.evidence, basis: rule.basis, fix: rule.fix, verify: rule.verify, note: rule.note };
       row.maxPenalty = rowPenalty(row, set.code, pj);
       rows.push(row);

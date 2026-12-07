@@ -1,4 +1,4 @@
-import { R, link, text, count, signal, lang, hasLang, inventory, browserReject, manual, P } from './dsl.js';
+import { R, link, text, count, signal, lang, hasLang, inventory, browserReject, manual, plRegistry, P } from './dsl.js';
 
 export const PL = [
   R('PL-01', 'Regulamin świadczenia usług drogą elektroniczną published', 3, 'Art. 8 ustawy o świadczeniu usług drogą elektroniczną (UŚUDE)', link('regulamin'),
@@ -6,10 +6,10 @@ export const PL = [
   R('PL-02', 'Regulamin covers the complaint procedure', 2, 'Art. 8 ust. 3 pkt 4 UŚUDE', text('reklamac|tryb(u)? postępowania reklamacyjnego', 'terms'),
     'Describe how complaints about the e-service are filed and handled.', { verify: true }),
   R('PL-03', 'NIP shown', 2, 'Art. 5 UŚUDE; art. 206 KSH', text('NIP[:\\s]*(PL)?\\s?\\d{3}-?\\d{3}-?\\d{2}-?\\d{2}|NIP[:\\s]*\\d{10}'), 'Show the NIP (tax ID) with the company data.'),
-  R('PL-04', 'KRS number or CEIDG entry shown', 2, 'Art. 5 UŚUDE; art. 206 KSH', text('KRS[:\\s.]*(nr|numer)?[:\\s.]*\\d{10}|CEIDG|Centraln(ej|a) Ewidencj'),
-    'Show the KRS number with the registry court, or the CEIDG entry for sole traders.', { verify: true }),
-  R('PL-05', 'Share capital stated (sp. z o.o. / S.A.)', 2, 'Art. 206 § 1 KSH', text('kapita(ł|łem|łu|l) zakładow|kapitał zakładowy'),
-    'A sp. z o.o. must state its share capital on the website.', { trigger: '(?c)sp\\.\\s?z\\s?o\\.?\\s?o|[Ss]półka z ograniczon|[Ss]półka akcyjna|(?<![A-Za-z.])S\\.A\\.(?![A-Za-z])', verify: true }),
+  R('PL-04', 'KRS number and registry court shown (companies in the KRS)', 2, 'Art. 5 UŚUDE; art. 206 § 1 pkt 2 KSH', plRegistry('KRS[:\\s.]*(nr|numer)?[:\\s.]*\\d{10}'),
+    'Companies in the KRS (sp. z o.o., S.A., partnerships, foundations): show the KRS number and the registry court. Sole traders are in CEIDG, not the KRS: the NIP identifies them and no KRS number applies. REGON is not required on the website.', { verify: true }),
+  R('PL-05', 'Share capital stated (sp. z o.o. / S.A.)', 2, 'Art. 206 § 1 pkt 4 and art. 374 § 1 KSH', text('kapita(ł|łem|łu|l) zakładow|kapitał zakładowy'),
+    'A sp. z o.o. or S.A. must state its share capital on the website (an S.A. also how much has been paid up). This applies to the operator\'s own form only, not to companies the site names (payment operators, couriers, software providers).', { entity: 'capital', verify: true }),
   R('PL-06', 'Cookies: opt-in before non-essential storage', 3, 'Art. 399 ustawy Prawo komunikacji elektronicznej (od 10.11.2024)', signal('trackers-before-consent'),
     'Collect opt-in consent before storing or reading non-essential cookies.', { verify: true }),
   R('PL-07', 'Privacy notice in Polish', 2, 'Art. 12 RODO', lang('pl', 'privacy'), 'Provide the privacy notice (and consumer information) in Polish.'),
@@ -18,7 +18,7 @@ export const PL = [
   R('PL-09', 'Omnibus: lowest price of the last 30 days next to promotions', 3, 'Art. 4 ust. 2 ustawy o informowaniu o cenach (UOKiK fines in 2026: Zalando PLN 30.9M, Temu PLN 5.9M)',
     text('najniższa cena z (ostatnich )?30 dni|najnizsza cena z (ostatnich )?30 dni|najniższa cena (w ciągu|z) 30'), 'Show "Najniższa cena z 30 dni przed obniżką" next to each promotional price.', { applies: 'shop', trigger: P.discount }),
   R('PL-10', 'Withdrawal function ("Odstąp od umowy")', 1, 'Directive (EU) 2023/2673 - not yet transposed in Poland (Nov 2026); required for sales to other EU states that have transposed it',
-    link('odstąp od umowy', 'odstąpienie od umowy', 'formularz odstąpienia'), 'Add an online withdrawal function now; it is required when selling to consumers in states that have transposed the directive.', { applies: 'shop', missing: 'partial' }),
+    link('odstąp od umowy', 'odstąpienie od umowy', 'formularz odstąpienia'), 'Add an online withdrawal function now; it is required when selling to consumers in states that have transposed the directive.', { applies: 'shop', missing: 'partial', withdrawal: 'form' }),
   R('PL-11', 'Accessibility statement (EAA, ustawa o dostępności produktów i usług)', 2, 'Ustawa z 26.04.2024 o zapewnianiu spełniania wymagań dostępności - od 28.06.2025',
     link('dostępność', 'dostepnosc', 'deklaracja dostępności', 'accessibility'), 'Publish accessibility information for the online shop (microenterprises exempt).', { applies: 'shop', missing: 'partial' }),
 ];
@@ -37,9 +37,9 @@ export const DE = [
   R('DE-09', 'Cancellation button "Verträge hier kündigen"', 3, '§ 312k BGB', link('verträge hier kündigen', 'vertrag kündigen', 'kündigungsbutton', 'kündigen'),
     'Add a permanently available "Verträge hier kündigen" button leading to a confirmation page with "jetzt kündigen" (no login required per recent case law).', { applies: ['shop', 'saas'], trigger: 'abo|abonnement|mitgliedschaft|laufzeit|monatlich kündbar|vertrag' }),
   R('DE-10', 'Withdrawal button "Vertrag widerrufen"', 3, '§ 356a BGB - from 19 Jun 2026', link('vertrag widerrufen', 'widerruf bestätigen', 'widerruf erklären', 'widerrufsbutton'),
-    'Add a "Vertrag widerrufen" function leading to "Widerruf bestätigen".', { applies: 'shop' }),
+    'Add a "Vertrag widerrufen" function leading to "Widerruf bestätigen".', { applies: 'shop', withdrawal: 'form' }),
   R('DE-11', 'Widerrufsbelehrung and Muster-Widerrufsformular', 3, 'Art. 246a EGBGB; Anlage 1 und 2', count({ groups: [['Widerrufsbelehrung', 'widerrufsbelehrung|widerrufsrecht'], ['Muster-Widerrufsformular', 'muster-widerrufsformular|widerrufsformular']] }),
-    'Publish the statutory Widerrufsbelehrung and the model withdrawal form.', { applies: 'shop' }),
+    'Publish the statutory Widerrufsbelehrung and the model withdrawal form.', { applies: 'shop', withdrawal: 'form' }),
   R('DE-12', 'Barrierefreiheit (BFSG) information', 2, 'Barrierefreiheitsstärkungsgesetz - from 28 Jun 2025', link('barrierefreiheit', 'erklärung zur barrierefreiheit'),
     'Publish accessibility information for the shop (microenterprises exempt).', { applies: 'shop', missing: 'partial' }),
 ];

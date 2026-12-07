@@ -40,7 +40,12 @@ export function allRules() {
 export function selectRules({ jurisdictions, siteTypes, include = [] }) {
   const mods = jurisdictionModules();
   const codes = new Set(include);
-  for (const j of jurisdictions.list || []) if (j.confidence !== 'low' || include.length === 0) codes.add(j.code);
+  // National modules for medium and high confidence only. A low-confidence signal (one language tag, one price in
+  // USD, one phone prefix) is not enough to apply a country's law; it is used only when nothing stronger exists,
+  // and then only the strongest one.
+  const ranked = jurisdictions.list || [];
+  const strong = ranked.filter((j) => j.confidence !== 'low');
+  for (const j of strong.length ? strong : include.length ? [] : ranked.slice(0, 1)) codes.add(j.code);
   const sets = [];
   if (jurisdictions.eu || jurisdictions.global || [...codes].some((c) => EU_MEMBERS.includes(c))) sets.push({ code: 'EU', name: 'European Union', rules: EU });
   for (const code of codes) {

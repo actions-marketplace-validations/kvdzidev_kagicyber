@@ -77,7 +77,7 @@ export const JP = [
 export const KR = [
   R('KR-01', '개인정보 처리방침 with the CPO', 3, 'PIPA art. 30, 31', text('개인정보 ?보호 ?책임자|개인정보보호책임자', 'privacy'), 'Name the Chief Privacy Officer in the privacy policy.'),
   R('KR-02', 'Business registration and mail-order numbers in the footer', 3, 'E-Commerce Act art. 10', count({ groups: [['사업자등록번호', '사업자 ?등록 ?번호'], ['통신판매업', '통신판매업']] }), 'Show business registration and mail-order sales registration numbers.', { applies: 'shop' }),
-  R('KR-03', '7-day withdrawal (청약철회)', 2, 'E-Commerce Act art. 17', text('청약 ?철회|7일'), 'Explain the 7-day withdrawal right.', { applies: 'shop' }),
+  R('KR-03', '7-day withdrawal (청약철회)', 2, 'E-Commerce Act art. 17', text('청약 ?철회|7일'), 'Explain the 7-day withdrawal right.', { applies: 'shop', withdrawal: 'info' }),
 ];
 export const CN = [
   R('CN-01', 'ICP filing number in the footer (if hosted in mainland China)', 2, 'Measures for the Administration of Internet Information Services', text('ICP备|ICP证'), 'Show the ICP number if hosted in mainland China.', { missing: 'manual' }),

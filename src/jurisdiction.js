@@ -76,12 +76,22 @@ export function detectJurisdictions(ev) {
   const tld = labels.at(-1);
   if (!GENERIC_TLD.has(tld) && TLD[tld]) add(TLD[tld], 3, `ccTLD .${tld}`);
 
-  const langs = [ev.html.lang, ev.html.metas['og:locale'], ev.html.metas['content-language']].filter(Boolean);
-  for (const l of langs) {
-    const [lang, region] = l.replace('_', '-').split('-');
-    const lc = lang.toLowerCase();
-    if (region && COUNTRIES[region.toUpperCase()]) add(region.toUpperCase(), 3, `language tag ${l}`);
-    else if (LANG[lc]) add(LANG[lc], 2, `page language "${lc}"`);
+  // Language tags say who a page is written for, not where its operator is, and templates ship defaults such as
+  // og:locale "en_US" on sites from anywhere. The language counts 2 (once), a region in the tag 1 (once).
+  const tags = [ev.html.lang, ev.html.metas['og:locale'], ev.html.metas['content-language']].filter(Boolean).map((l) => String(l).replace('_', '-').toLowerCase());
+  const seenLang = new Set();
+  const seenRegion = new Set();
+  for (const l of tags) {
+    const [lc, region] = l.split('-');
+    if (LANG[lc] && !seenLang.has(lc)) {
+      seenLang.add(lc);
+      add(LANG[lc], 2, `page language "${lc}"`);
+    }
+    const rc = region?.toUpperCase();
+    if (rc && COUNTRIES[rc] && !seenRegion.has(rc)) {
+      seenRegion.add(rc);
+      add(rc, 1, `language tag ${l}`);
+    }
   }
   for (const h of ev.html.hreflang) {
     const [lang, region] = h.lang.split('-');

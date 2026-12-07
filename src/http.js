@@ -1,6 +1,8 @@
-import { sleep } from './util.js';
+import tls from 'node:tls';
+import { sleep, sameSite } from './util.js';
 import { VERSION } from './version.js';
 import { assertPublicUrl } from './netguard.js';
+import { CERT_ERRORS, CHAIN_ERRORS, completeChain, nodeFetch } from './tls.js';
 
 export const USER_AGENT = `Mozilla/5.0 (compatible; kagicyber/${VERSION}; +https://kagicyber.com/bot)`;
 
@@ -22,10 +24,17 @@ const MAX_REDIRECTS = 10;
  * response size cap, coalescing of identical GETs, and backoff on 429/503.
  */
 export class Fetcher {
-  constructor({ profile = 'balanced', maxRequests, timeoutMs, maxBytes = 3_000_000, userAgent = USER_AGENT, delayMs, publicOnly = false, lookup } = {}) {
+  constructor({ profile = 'balanced', maxRequests, timeoutMs, maxBytes = 3_000_000, userAgent = USER_AGENT, delayMs, publicOnly = false, lookup, tlsRoots } = {}) {
     // publicOnly: refuse non-public addresses on every request and every redirect hop (kagicyber serve).
     this.publicOnly = publicOnly;
     this.lookup = lookup;
+    // TLS repairs, per host, after a certificate error (see _repairTls). `site` is the audited domain: only its
+    // hosts may be read without certificate verification when the chain cannot be completed.
+    this.tlsRoots = tlsRoots || tls.rootCertificates;
+    this.site = null;
+    this.tlsRepairs = new Map();
+    this.tlsState = new Map();
+    this.nodeTransport = false;
     const p = PROFILES[profile] || PROFILES.balanced;
     this.profile = PROFILES[profile] ? profile : 'balanced';
     this.perHost = p.perHost;
@@ -108,8 +117,54 @@ export class Fetcher {
     }
   }
 
+  get _guard() {
+    return this.publicOnly ? (u) => assertPublicUrl(u, this.lookup) : null;
+  }
+
+  /**
+   * After a certificate error on `host`: complete a chain that only lacks an intermediate (still fully verified
+   * afterwards), or, for the audited site only, read it without verification. Runs once per host.
+   */
+  _repairTls(host, code) {
+    if (!this.tlsRepairs.has(host)) {
+      this.tlsRepairs.set(host, (async () => {
+        const { hostname, port } = new URL(`https://${host}`);
+        let reason = null;
+        if (CHAIN_ERRORS.has(code)) {
+          const c = await completeChain(hostname, { port: Number(port) || 443, roots: this.tlsRoots, guard: this._guard });
+          if (c.ok) return this._setTls(host, { host, error: code, mode: 'chain', ca: c.ca, intermediates: c.fetched });
+          reason = c.reason;
+        }
+        if (this.site && sameSite(hostname, this.site)) return this._setTls(host, { host, error: code, mode: 'unverified', reason });
+        return this._setTls(host, { host, error: code, mode: 'none', reason });
+      })());
+    }
+    return this.tlsRepairs.get(host).then((r) => r.mode !== 'none');
+  }
+
+  _setTls(host, state) {
+    this.tlsState.set(host, state);
+    return state;
+  }
+
+  _tlsFor(host) {
+    const s = this.tlsState.get(host);
+    if (s?.mode === 'chain') return { ca: s.ca };
+    // Only the audited site, only after its certificate failed: the finding and a limitation say so.
+    if (s?.mode === 'unverified') return { rejectUnauthorized: false }; // kagicyber-ignore
+    return {};
+  }
+
+  /** What was repaired, for the report: host, original error, mode and the intermediates that were fetched. */
+  tlsSummary() {
+    return [...this.tlsState.values()].map(({ host, error, mode, intermediates, reason }) => ({ host, error, mode, intermediates: intermediates || [], reason: reason || null }));
+  }
+
   /** fetch() that, in publicOnly mode, checks the address of the URL and of every redirect target. */
   async _guardedFetch(url, init) {
+    if (this.nodeTransport) {
+      return nodeFetch(url, init, { tlsFor: (h) => this._tlsFor(h), onTlsError: (h, code) => this._repairTls(h, code), guard: this._guard, maxRedirects: MAX_REDIRECTS });
+    }
     if (!this.publicOnly) return fetch(url, init);
     const follow = init.redirect !== 'manual';
     let current = url;
@@ -127,7 +182,8 @@ export class Fetcher {
     }
   }
 
-  async _fetch(url, { redirect = 'follow', maxBytes = this.maxBytes, headers = {}, method = 'GET', body } = {}) {
+  async _fetch(url, opts = {}, retried = false) {
+    const { redirect = 'follow', maxBytes = this.maxBytes, headers = {}, method = 'GET', body } = opts;
     const started = Date.now();
     try {
       const res = await this._guardedFetch(url, {
@@ -162,6 +218,11 @@ export class Fetcher {
       return out;
     } catch (err) {
       const msg = networkErrorCode(err);
+      // A certificate error: switch to the transport that can repair TLS per host, and try once more.
+      if (!retried && CERT_ERRORS.has(msg)) {
+        this.nodeTransport = true;
+        return this._fetch(url, opts, true);
+      }
       this.log.push({ url, status: 0, error: msg });
       return { url, status: 0, ok: false, error: msg, headers: {}, setCookies: [], body: '' };
     }
@@ -177,6 +238,29 @@ export function networkErrorCode(err) {
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'timeout';
   if (err?.code === 'EBLOCKED') return err.message;
   return cause?.code || cause?.errors?.find((e) => e?.code)?.code || cause?.message || err?.message || err?.name || String(err);
+}
+
+const NETWORK_HELP = {
+  ENOTFOUND: 'the domain does not resolve in DNS; check the spelling',
+  EAI_AGAIN: 'the DNS lookup failed; check the internet connection and try again',
+  ECONNREFUSED: 'the server refused the connection',
+  ECONNRESET: 'the server closed the connection',
+  EHOSTUNREACH: 'the server is not reachable from this network',
+  ENETUNREACH: 'the network is not reachable from this machine',
+  timeout: 'no answer within the time limit; try again or raise it with --timeout 30000',
+  ETOOMANYREDIRECTS: 'the site redirects in a loop',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'the server does not send the intermediate certificate, and it could not be fetched from the address in the certificate',
+  CERT_HAS_EXPIRED: 'the TLS certificate has expired',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'the TLS certificate is self-signed',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'the TLS certificate is for a different domain',
+};
+
+/** A plain-language explanation of a network error code, or null. */
+export function explainNetworkError(code) {
+  if (NETWORK_HELP[code]) return NETWORK_HELP[code];
+  if (CERT_ERRORS.has(code)) return 'the TLS certificate could not be verified';
+  if (/^EBLOCKED|blocked non-public address/.test(code || '')) return 'the address is private or reserved, which this audit does not connect to';
+  return null;
 }
 
 /** Retry-After in ms (seconds or HTTP date); null means "do not retry"; missing header = 1 s. */

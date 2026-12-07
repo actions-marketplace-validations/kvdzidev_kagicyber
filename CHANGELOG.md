@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
+## [1.1.0] - 2026-12-07
+
+Fixes for false positives reported from real sites. Rules version 2026.12.
+
+### TLS
+- A server that leaves out its intermediate certificate no longer stops the audit with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. Like a browser, KagiCyber downloads the intermediate from the certificate's AIA address, checks every signature up to a trusted root and continues with full certificate verification. The problem is reported as a MEDIUM finding ("Server does not send its intermediate certificate": browsers cope, Node.js, curl, apps, webhooks and crawlers do not) with the fix.
+- Other certificate errors (expired, self-signed, wrong host name) no longer stop the audit either: the audited site's own pages are read without verification, the HIGH finding stays, and the limitations say so. Other hosts are never read without verification.
+- "could not reach" errors now explain the code in plain language (DNS, refused connection, timeout, certificate).
+
+### Compliance
+- National rule sets apply only at medium or high confidence. A single weak signal (a template's `og:locale="en_US"`, one price in USD, one phone prefix) no longer adds the US, California and US state modules; a low-confidence country is used only when nothing stronger exists.
+- Language tags count as audience hints, not operator location (2 points for the language, 1 for a region in the tag, each once).
+- The EU representative rule (GDPR art. 27) applies only to an operator clearly outside the EU.
+- Site types need real evidence, and the report shows it ("shop (cart link /koszyk, "do koszyka")"). A /checkout link, a Product schema or WooCommerce alone no longer make a shop; a customer login or a price list no longer make a shop a SaaS.
+- The operator's own legal form is read from operator context ("Sprzedawcą jest", "Administratorem jest", "©", or a NIP, KRS or address right after the name). Companies the site only names, such as payment operators, couriers, hosting and shop software, no longer count.
+- Sole traders: no KRS number, no share capital, no company form required (EU-A1a is MANUAL with the owner's-name requirement; PL-04 is N/A; the NIP identifies the CEIDG entry). REGON is never required. PL-04 now asks companies in the KRS for the KRS number and registry court; PL-05 (share capital) applies to the operator's own sp. z o.o. or S.A. only, not to a prosta spółka akcyjna.
+- Withdrawal: when the site says the right of withdrawal does not apply (for example personalised goods, CRD art. 16(c), art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta) and it sells such goods or grants no 14-day right, the information row passes and the withdrawal form and function rows are MANUAL ("confirm every product is excluded") instead of FAIL. The standard list of exceptions in ordinary terms does not trigger this.
+- The terminal report ends with the other output formats (`--json`, `--md`, `--html`, `--sarif`, `--junit`).
+- The Claude skill follows the same rules for site type, jurisdiction, the operator's legal form and withdrawal.
+
 ## [1.0.0] - 2026-11-25
 
 First public release.

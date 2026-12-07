@@ -1,10 +1,10 @@
-# KagiCyber rule base 2026.11 (generated, do not edit)
+# KagiCyber rule base 2026.12 (generated, do not edit)
 
 Same IDs, weights and legal bases as the CLI. Weight in brackets. Apply the EU checklist to EU-facing sites, each national module for every detected jurisdiction (high or medium confidence) and each site-type checklist that fits. Rules that fold into a core check are not separate rows. Max penalty per row: the national line below, otherwise the area table in SKILL.md.
 
 ## EU extended checklist
 
-- EU-A1a [2] Operator legal name and legal form shown. Directive 2000/31/EC art. 5(1)(a)
+- EU-A1a [2] Operator legal name shown (with the legal form for companies). Directive 2000/31/EC art. 5(1)(a)
 - EU-A1f [1] Telephone number for consumers. Directive 2011/83/EU art. 6(1)(c) (only shop)
 - EU-A2b [2] Privacy notice: recipients and international transfers. GDPR art. 13(1)(e),(f)
 - EU-A2e [1] Privacy notice: DPO contact and automated decisions. GDPR art. 13(1)(b), 13(2)(f)
@@ -26,8 +26,8 @@ Penalties: UOKiK (consumer collective interests): up to 10% of turnover; UKE und
 - PL-01 [3] Regulamin świadczenia usług drogą elektroniczną published. Art. 8 ustawy o świadczeniu usług drogą elektroniczną (UŚUDE) (verify)
 - PL-02 [2] Regulamin covers the complaint procedure. Art. 8 ust. 3 pkt 4 UŚUDE (verify)
 - PL-03 [2] NIP shown. Art. 5 UŚUDE; art. 206 KSH
-- PL-04 [2] KRS number or CEIDG entry shown. Art. 5 UŚUDE; art. 206 KSH (verify)
-- PL-05 [2] Share capital stated (sp. z o.o. / S.A.). Art. 206 § 1 KSH (N/A unless mentioned on the site; verify)
+- PL-04 [2] KRS number and registry court shown (companies in the KRS). Art. 5 UŚUDE; art. 206 § 1 pkt 2 KSH (verify)
+- PL-05 [2] Share capital stated (sp. z o.o. / S.A.). Art. 206 § 1 pkt 4 and art. 374 § 1 KSH (verify)
 - PL-07 [2] Privacy notice in Polish. Art. 12 RODO
 - PL-08 [2] Complaint to the President of UODO mentioned. Art. 13 ust. 2 lit. d RODO
 - PL-09 [3] Omnibus: lowest price of the last 30 days next to promotions. Art. 4 ust. 2 ustawy o informowaniu o cenach (UOKiK fines in 2026: Zalando PLN 30.9M, Temu PLN 5.9M) (only shop; N/A unless mentioned on the site)
