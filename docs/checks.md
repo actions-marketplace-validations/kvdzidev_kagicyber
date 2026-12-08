@@ -4,13 +4,13 @@ Every result has an ID, a status or severity, evidence, a fix and a stable `fing
 
 ## 1. Compliance
 
-The 14 baseline checks below run on every audit. On top of them come the EU extended checklist, the national modules and the site-type checklists described in [rules.md](rules.md) (274 rules in total, `kagicyber rules` lists them).
+The 14 baseline checks below run on every audit. On top of them come the EU extended checklist, the national modules and the site-type checklists described in [rules.md](rules.md) (310 rules in total, `kagicyber rules` lists them). Keyword checks in the baseline cover EN, PL, DE, FR, ES, IT, NL and PT; on a page in another language a missing keyword gives MANUAL, not FAIL.
 
 ### EU baseline
 
 | ID | Check | Weight | How it is verified |
 |---|---|---|---|
-| C-01 | Operator identity | 3 | Address (street patterns and postcodes for PL, DE, FR, ES, IT, NL, UK, Nordics; schema.org streetAddress), registration or VAT number (NIP, KRS, REGON, VAT, USt-IdNr, HRB, SIRET, P.IVA, CIF, KvK, CVR, ABN, CNPJ and more) and e-mail, searched in the homepage, legal pages and, for client-rendered sites, the JavaScript bundles. PASS with all three, FAIL with neither address nor ID |
+| C-01 | Operator identity | 3 | Address (street patterns and postcodes for PL, DE, FR, ES, IT, NL, UK, Nordics; schema.org streetAddress), registration or VAT number (NIP, KRS, REGON, VAT, USt-IdNr, HRB, SIRET, P.IVA, CIF, KvK, CVR, ABN, CNPJ and more) and e-mail (also obfuscated forms such as "name [at] example [dot] com"), searched in the homepage, legal pages and, for client-rendered sites, the JavaScript bundles. PASS with all three; PARTIAL when only the register or VAT number is missing (required only where the business is registered); FAIL when the address or e-mail is missing; MANUAL for client-rendered pages without `--browser` |
 | C-02 | Privacy policy linked | 3 | Multilingual link detection; falls back to common paths |
 | C-03 | Privacy policy readable | 3 | HTTP 200, enough text, no broken encoding; client-rendered policies are flagged (and rendered with `--browser`) |
 | C-04 | Core GDPR art. 13 content | 3 | 7 element groups in EN, PL, DE, FR, ES, IT, NL, PT: controller, purposes, legal basis, retention, rights, supervisory authority, recipients. PASS 7/7, PARTIAL 4+, FAIL below. Form processors used by the site but not named in the policy turn a PASS into PARTIAL |
@@ -19,11 +19,11 @@ The 14 baseline checks below run on every audit. On top of them come the EU exte
 | C-07 | No trackers before consent | 3 | 34 tracker hosts in markup, gating attributes (`type="text/plain"`, CMP categories), trackers injected by first-party JavaScript, Google Consent Mode defaults; with `--browser`, the real requests before any click |
 | C-08 | No tracking cookies before consent | 3 | 27 tracker cookie patterns in `Set-Cookie` and, with `--browser`, the cookie jar (MANUAL without `--browser` when the page loads trackers or is rendered by JavaScript) |
 | C-09 | Cookie information available and accurate | 1 | Cookie policy or section, a cookie list with lifetimes, and wording such as "anonymous statistics" next to Google Analytics |
-| C-10 | Embeds and fonts wait for consent | 2 | Maps, YouTube, Vimeo, Spotify, Calendly, Instagram, Facebook and X iframes without click-to-load; Google Fonts |
-| C-11 | Terms published | 2 | Multilingual link detection; FAIL for shops and apps, PARTIAL otherwise |
+| C-10 | Third-party embeds wait for consent | 2 | Maps, YouTube, Vimeo, Spotify, Calendly, Instagram, Facebook and X iframes without click-to-load. Google Fonts loaded from Google are only a note (no EU-wide rule; litigation risk in Germany, see DE-07) |
+| C-11 | Terms published where required | 2 | Multilingual link detection; FAIL for shops, PARTIAL for SaaS, N/A for other sites at EU level (national rules such as PL-01 still apply) |
 | C-12 | Reviews genuine and verification stated | 2 | Review sections in 6 languages; verification wording; placeholder markers near testimonials ("lorem ipsum", "placeholder testimonial", "opinie poglądowe", "do podmiany") |
 | C-13 | AI chatbot disclosure | 2 | Chat widgets (Intercom, Crisp, Tidio, Drift, Zendesk, LiveChat, Chatbase) or AI assistant wording; disclosure wording |
-| C-14 | Accessibility basics | 1 | `<html lang>`, image alt text, form labels, zoom not disabled |
+| C-14 | Accessibility basics | 1 (shops), 0 (others) | `<html lang>`, image alt text, form labels, zoom not disabled. A legal duty for shops under the European Accessibility Act; good practice with no weight and no penalty elsewhere |
 
 Statuses: PASS, PARTIAL, FAIL, MANUAL (needs a person or could not be verified automatically; excluded from the score), N/A.
 

@@ -5,11 +5,20 @@ KagiCyber evaluates compliance in four layers. All of them run on the evidence o
 | Layer | Where | Rules | When it applies |
 |---|---|---|---|
 | EU baseline | `src/checks/compliance.js` | 14 (C-01 to C-14) | Every audit |
-| EU extended checklist | `src/law/eu.js` (`EU`) | 30 (`EU-A...`) | EU-facing sites and sites with no clear country |
-| National modules | `src/law/europe.js`, `src/law/world.js` | 58 jurisdictions | Detected countries (high or medium confidence), plus `--include` |
-| Site-type checklists | `src/law/eu.js` (`SHOP`, `SAAS`, `FINTECH`) | 14, 6, 10 | Detected site type, plus `--type` |
+| EU extended checklist | `src/law/eu.js` (`EU`) | 33 (`EU-A...`) | EU-facing sites and sites with no clear country |
+| National modules | `src/law/europe.js`, `src/law/world.js` | 58 jurisdictions, 245 rules | Detected countries (high or medium confidence), plus `--include` |
+| Site-type checklists | `src/law/eu.js` (`SHOP`, `SAAS`, `FINTECH`) | 16, 6, 10 | Detected site type, plus `--type` |
 
 `kagicyber rules` prints the current list with rule counts.
+
+## How accurate it is
+
+The rule texts, legal bases and penalty amounts were checked against primary sources (EUR-Lex, national legal gazettes, regulators) on 7 December 2026. Rules with a confirmed source carry `source` and `checked`; rules whose source could not be confirmed carry `verify: true` and show "(verify)". The checks are deterministic indicators, not a legal opinion, and they are not 100% accurate. To keep false FAILs down:
+
+- **Kind of rule.** `law` (written in the law), `guidance` (regulator guidance: at most PARTIAL in the EU-wide and site-type checklists) and `practice` (good practice: "Recommended", weight 0, no penalty).
+- **Dates.** A rule with `effectiveFrom` is MANUAL before that date; one with `effectiveUntil` is N/A after it.
+- **Language.** The EU-wide and site-type keyword checks cover EN, PL, DE, FR, ES, IT, NL and PT. On a page in another language a missing keyword gives MANUAL, not FAIL. National modules use their own language.
+- **Facts the tool cannot see** (company size, thresholds, whether the operator is established in the EU, B2B only) are handled with triggers, `missing: 'partial'` or `missing: 'manual'`, not FAIL.
 
 ## No double counting
 
@@ -33,6 +42,10 @@ R('PL-03', 'NIP shown', 2, 'Art. 5 UŚUDE; art. 206 KSH',
 - **trigger:** a regular expression; the rule is N/A when the site text does not match, which keeps scores fair.
 - **missing:** the status when nothing is found (`fail`, `partial` or `manual`).
 - **verify: true:** the requirement still needs confirmation in a primary source; the report marks it "(verify)".
+- **kind:** `law` (default), `guidance` or `practice` (see above).
+- **source / checked:** primary-source URLs and the date they were checked (`YYYY-MM-DD`).
+- **effectiveFrom / effectiveUntil:** the dates the rule applies between.
+- **penalty:** a penalty text for this rule only, overriding the penalty table (`null` when the law attaches no penalty).
 
 Titles, bases and fixes are plain English with no emoji and no long dashes (a test enforces this).
 

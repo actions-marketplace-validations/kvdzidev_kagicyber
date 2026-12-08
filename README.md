@@ -19,9 +19,9 @@ npx kagicyber audit your-site.com
 
 </div>
 
-> **New in 1.1.0:** KagiCyber stops flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
+> **New in 1.1.1:** every legal rule and penalty was checked against primary sources, and each row now says whether it rests on the law, regulator guidance or good practice. Pages in languages the keywords do not cover, rules not yet in force and duties that depend on facts the tool cannot see are MANUAL instead of FAIL. Version 1.1.0 stopped flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
 
-> **Not legal advice.** KagiCyber produces automated indicators from public evidence. A PASS means the signal it looks for was found, not that a site is lawful. Maximum penalties are statutory ceilings, not predictions, and rows marked "(verify)" still need confirmation in a primary source. Confirm anything material with a lawyer.
+> **Not legal advice.** KagiCyber is a deterministic checklist with a legal basis on every row, not a lawyer, and it is not 100% accurate. It produces indicators from public evidence: a PASS means the signal it looks for was found, not that a site is lawful. Each row says whether it rests on the law itself, on regulator guidance or on good practice. When the tool cannot judge (a page in a language its keywords do not cover, a duty that depends on facts it cannot see, a rule not yet in force) it reports MANUAL instead of FAIL. The rule texts and penalty amounts were checked against primary sources on 7 December 2026; rows marked "(verify)" still need confirmation. Maximum penalties are statutory ceilings, not predictions. Confirm anything material with a lawyer.
 
 ---
 
@@ -30,7 +30,7 @@ npx kagicyber audit your-site.com
 Most websites break the law and leak data in ordinary, fixable ways: an analytics tag that fires before the cookie banner, an API key inside a JavaScript bundle, a privacy policy that never names its form provider, a German shop without an Impressum, a single-page app that shows AI crawlers an empty page. Each of these lives in a different tool today. KagiCyber puts them in one report, ranks them, and shows what each one could cost.
 
 - **Three pillars, three scores.** Compliance, Security and SEO/GEO, each scored 0 to 100, with a coverage figure that shows how much could actually be verified.
-- **A rule base you can read.** A 14-check EU baseline, a 30-rule EU checklist, 58 jurisdiction modules (45 with country-specific rules, from Poland and Germany to California, Brazil and Japan) and checklists for online shops, SaaS platforms and fintech: 274 rule definitions on top of the baseline. Rules that restate a baseline check are folded into it.
+- **A rule base you can read.** A 14-check EU baseline, a 33-rule EU checklist, 58 jurisdiction modules (49 with country-specific rules, from Poland and Germany to California, Brazil and Japan; depth varies by country) and checklists for online shops, SaaS platforms and fintech: 310 rule definitions on top of the baseline, each with its legal basis and, for most, the primary source it was checked against. Rules that restate a baseline check are folded into it.
 - **Penalties next to the findings.** Compliance rows show the statutory maximum recorded for the detected country (for example UODO, UKE, TDDDG, CNIL, LSSI-CE, UK GDPR, CCPA). Where no amount is recorded, the row says "set by national law (verify)".
 - **Leaked API keys first.** 65 secret formats in HTML, first-party JavaScript and source maps, plus passive security hygiene (TLS, headers, cookies, DNS) and an optional scan of your own repository.
 - **Passive.** No logins, no form submissions, no attack payloads, no wordlists or brute force (see [Responsible use](#responsible-use) for the exact request list).
@@ -49,7 +49,7 @@ Requires Node.js 20 or newer (Node.js 22 LTS recommended).
 npx kagicyber audit example.com
 
 # From a tagged GitHub release, without the npm registry
-npx github:kvdzidev/kagicyber#v1.1.0 audit example.com
+npx github:kvdzidev/kagicyber#v1.1.1 audit example.com
 
 # From a clone
 git clone https://github.com/kvdzidev/kagicyber.git && cd kagicyber
@@ -92,7 +92,7 @@ Only audit sites you own or are authorised to test.
 
 | ID | Check |
 |---|---|
-| C-01 | Operator identity: geographic address, registration or VAT number, e-mail (the legal form is checked by EU-A1a) |
+| C-01 | Operator identity: geographic address, e-mail, registration or VAT number where applicable (the legal form is checked by EU-A1a) |
 | C-02 | Privacy policy linked from the homepage |
 | C-03 | Privacy policy loads and is readable (HTTP status, broken encoding, client-side rendering) |
 | C-04 | Privacy policy covers the core GDPR art. 13 information in 8 languages and names the form processors the site actually uses |
@@ -101,15 +101,15 @@ Only audit sites you own or are authorised to test.
 | C-07 | No trackers load before consent (34 tracker hosts, in the markup or injected by JavaScript) |
 | C-08 | No tracking cookies before consent (27 cookie patterns; cookies set by JavaScript need `--browser`) |
 | C-09 | Cookie information is available and accurate |
-| C-10 | Third-party embeds and Google Fonts wait for consent |
-| C-11 | Terms of service published |
+| C-10 | Third-party embeds wait for consent (Google Fonts loaded from Google are noted as a German litigation risk) |
+| C-11 | Terms published where the law requires them (online shops and contracts concluded online) |
 | C-12 | Reviews and testimonials are genuine and their verification is stated |
 | C-13 | AI chatbots disclose that they are AI (AI Act art. 50) |
-| C-14 | Accessibility basics |
+| C-14 | Accessibility basics (a legal duty for shops under the European Accessibility Act, good practice elsewhere) |
 
-**EU extended checklist (30 rules, 16 of them folded into baseline rows):** legal form, international transfers and safeguards, DPO and automated decisions, privacy notice in the site language, a persistent way to withdraw cookie consent, Google Consent Mode used as a substitute for consent, marketing consent, ranking and affiliate disclosures, an EU representative for non-EU operators, an accessibility statement and a security contact.
+**EU extended checklist (33 rules, 16 of them folded into baseline rows):** legal form, supervisory authority and regulated professions, international transfers and safeguards, DPO and automated decisions, privacy notice in the site language, a persistent way to withdraw cookie consent, Google Consent Mode used as a substitute for consent, marketing consent, ranking, sponsored and affiliate disclosures, an EU representative for non-EU operators, an accessibility statement for public bodies and a security contact (good practice).
 
-**Jurisdiction modules (58):** chosen automatically from language, domain, currency, phone prefixes and company identifiers, or with `--include DE,FR,US`. 45 modules carry country-specific rules; 13 smaller EU member states (SE, DK, FI, BG, GR, HR, SI, LT, LV, EE, LU, MT, CY) currently carry the generic language and consent rules only.
+**Jurisdiction modules (58):** chosen automatically from language, domain, currency, phone prefixes and company identifiers, or with `--include DE,FR,US`. 49 modules carry country-specific rules; 9 smaller EU member states (BG, GR, HR, SI, LT, EE, LU, MT, CY) currently carry the generic language and consent rules only. How deep a module goes varies: Poland, Germany, France and California have many rules, some countries only a few.
 
 | Region | Jurisdictions |
 |---|---|
@@ -121,9 +121,9 @@ Only audit sites you own or are authorised to test.
 
 Examples: the Polish rules check the terms for electronic services (UŚUDE art. 8), KRS, NIP and share capital, and Polish-language consumer information; the German rules check the Impressum (DDG § 5), the "zahlungspflichtig bestellen" button and the cancellation button; the Californian rules check CalOPPA, "Do Not Sell or Share" and Global Privacy Control. `kagicyber rules` lists every module.
 
-**Site-type checklists:** online shops (14 rules: withdrawal right and online withdrawal function, model form, Omnibus lowest-price rule, order button, GPSR product data, delivery costs, guarantees, subscriptions), SaaS and platforms (6 rules: DSA contact points, notice and action, account deletion, minimum age, data export) and fintech (10 rules: licence and register, credit advertising, CFD warnings, MiCA, complaints and ADR). Detected automatically or forced with `--type shop`.
+**Site-type checklists:** online shops (16 rules: withdrawal right and online withdrawal function, model form, Omnibus lowest-price rule, order button, GPSR product data, delivery costs, guarantees, subscriptions, ADR information), SaaS and platforms (6 rules: DSA contact points, notice and action, account deletion, minimum age, data export) and fintech (10 rules: licence and register, credit advertising, CFD warnings, MiCA, complaints and ADR). Detected automatically or forced with `--type shop`.
 
-Every row carries its legal basis and a maximum penalty. Many checks are keyword and structure indicators: they find whether a required element appears, not whether its wording is legally sufficient. See [docs/checks.md](docs/checks.md), [docs/penalties.md](docs/penalties.md) and [docs/rules.md](docs/rules.md).
+Every row carries its legal basis and, unless it is good practice, a maximum penalty. Rows based on regulator guidance are labelled as such and never FAIL in the EU-wide checklists; good-practice rows carry no weight and no penalty. Rules with a start date are MANUAL until they apply. Many checks are keyword and structure indicators: they find whether a required element appears, not whether its wording is legally sufficient. The EU-wide keywords cover eight languages (English, Polish, German, French, Spanish, Italian, Dutch, Portuguese); on a page in another language those rows are MANUAL, and the national modules use their own language. See [docs/checks.md](docs/checks.md), [docs/penalties.md](docs/penalties.md) and [docs/rules.md](docs/rules.md).
 
 ### 2. Security (passive)
 

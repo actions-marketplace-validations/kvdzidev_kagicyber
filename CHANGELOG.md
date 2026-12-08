@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
+## [1.1.1] - 2026-12-08
+
+A review of every legal rule and penalty against primary sources, and fewer false FAILs. Rules version 2026.12.1. KagiCyber remains a deterministic checklist, not legal advice: when it cannot judge, it says MANUAL.
+
+### Legal rules checked against primary sources
+- Every rule set (EU baseline, EU checklist, shop, SaaS and fintech checklists, national modules) and the penalty table were checked against primary sources (EUR-Lex, national legal gazettes, regulators) on 2026-12-07. Legal bases now cite the exact article and paragraph; wrong or outdated citations were corrected (for example GDPR art. 28 removed where art. 13(1)(e) applies, the repealed Consumer Credit Directive 2008/48 replaced by 2023/2225, French LCEN art. 1-1 for the operator notice).
+- Rules carry their sources and the date they were checked; the JSON output has `kind`, `source`, `checked` and `effectiveFrom` on each row. Rows whose source could not be confirmed are marked "(verify)".
+- Each row says what it rests on: the law itself, regulator guidance (at most PARTIAL in the EU-wide checklists, for example the reject button on the first cookie layer) or good practice (security.txt, accessibility outside the European Accessibility Act: weight 0, no penalty, shown as "Recommended").
+- Rules carry the date they apply from (for example AI Act art. 50, the withdrawal button of Directive 2023/2673, the new Consumer Credit Directive) and are MANUAL until then; rules not yet in force, such as Chile's new data protection law (15 October 2027) and India's DPDP obligations (13 May 2027), say so instead of failing the site today.
+- Penalty texts name the sanction and its conditions and say "statutory maximums, not predictions". Rules the law attaches no penalty to show none. Penalty amounts were added or corrected for many countries; amounts not confirmed keep "(verify)".
+- 310 rule definitions (was 274), 188 of them with a checked primary source and 88 marked "(verify)". New rules, most of which give MANUAL or PARTIAL rather than FAIL: supervisory authority and regulated professions (ECD art. 5(1)(e)-(f)), sponsored and affiliate content, ADR information, the harmonised guarantee notice, FTC reviews rule, California fees and data brokers, Québec privacy policy, and others.
+
+### Fewer false FAILs
+- Keyword checks in the EU-wide checklists cover eight languages. On a page in another language (for example Swedish, Czech, Japanese) a missing keyword is MANUAL with a note, not FAIL. Language detection now recognises 30 languages and scripts.
+- C-01: a missing e-mail address or geographic address FAILs; a missing register or VAT number is PARTIAL (needed only where the business is registered). Obfuscated e-mail addresses ("name [at] example [dot] com") are recognised.
+- C-11: terms are required of shops and of sites that conclude contracts online; a brochure site gets N/A at EU level (national rules such as the Polish UŚUDE art. 8 still apply).
+- C-14: accessibility is a legal duty for shops under the European Accessibility Act and good practice elsewhere.
+- C-10: Google Fonts loaded from Google are a note about German litigation risk, not an EU-wide failure.
+- The EU representative row (GDPR art. 27) is MANUAL: where the operator is established is a guess, and art. 27(2) has an exemption.
+- Rules for a region or a business type (Québec, health data in Washington, consumer credit, marketplaces) apply only when the site shows that trigger.
+- Traditional Chinese (zh-Hant, zh-TW, zh-HK) no longer counts as a signal for mainland China; Taiwan, Hong Kong and more currencies and phone prefixes are recognised.
+- National rules folded into a baseline row add their legal basis only where their trigger matches (for example Québec law is no longer added for an Ontario site).
+- More company forms are recognised as the operator's own legal form (AB, Oy, ApS, A/S, ЕООД, Α.Ε., d.o.o. and others).
+
 ## [1.1.0] - 2026-12-07
 
 Fixes for false positives reported from real sites. Rules version 2026.12.

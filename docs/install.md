@@ -21,7 +21,7 @@ npx kagicyber audit example.com --md report.md --json report.json
 In CI and scripts, pin the version so a new release never changes a gate unexpectedly:
 
 ```bash
-npx --yes kagicyber@1.1.0 audit example.com --json audit.json --fail-on high
+npx --yes kagicyber@1.1.1 audit example.com --json audit.json --fail-on high
 ```
 
 ## Global install
@@ -48,7 +48,7 @@ macOS and Linux:
 
 ```bash
 mkdir -p .claude/skills
-tarball=$(npm pack kagicyber@1.1.0 --silent)
+tarball=$(npm pack kagicyber@1.1.1 --silent)
 tar -xzf "$tarball" package/skills/kagicyber-audit
 mv package/skills/kagicyber-audit .claude/skills/
 rm -rf package "$tarball"
@@ -58,7 +58,7 @@ Windows PowerShell:
 
 ```powershell
 New-Item -ItemType Directory -Force .claude\skills | Out-Null
-$tarball = npm pack kagicyber@1.1.0 --silent
+$tarball = npm pack kagicyber@1.1.1 --silent
 tar -xzf $tarball package/skills/kagicyber-audit
 Move-Item package\skills\kagicyber-audit .claude\skills\
 Remove-Item -Recurse -Force package, $tarball
@@ -102,7 +102,7 @@ To try a local checkout: `claude plugin marketplace add ./path/to/kagicyber`, or
 ## Checking what you installed
 
 ```bash
-npx kagicyber@1.1.0 --version          # prints 1.1.0
+npx kagicyber@1.1.1 --version          # prints 1.1.1
 npm view kagicyber repository.url      # git+https://github.com/kvdzidev/kagicyber.git
 ```
 
