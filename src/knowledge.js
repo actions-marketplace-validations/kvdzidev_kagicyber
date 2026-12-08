@@ -100,11 +100,14 @@ export const LEGAL_KEYWORDS = {
     'privacy', 'privacidad', 'privacidade', 'prywatno', 'prywatnosc', 'datenschutz', 'confidentialit', 'riservatezza', 'privacybeleid',
     'integritet', 'ochrana-osobnich', 'ochrana osobních', 'adatvédelm', 'adatvedelm', 'gdpr', 'rodo', 'données personnelles', 'tietosuoja',
     'privatliv', 'personvern', 'konfidencialit', 'kvkk', 'aydınlatma', 'プライバシー', '개인정보', '隐私', '隱私', 'политика конфиденциальности',
+    'sekretess', 'personuppgift', 'persondata', 'privātum', 'privatumo', 'privaatsus', 'isikuandme', 'zasebnost', 'privatnost', 'ochrana osobných',
+    'confidențialitate', 'confidentialitate', 'απόρρητο', 'поверителност', 'gizlilik', '個人資料', 'פרטיות', 'الخصوصية', 'ความเป็นส่วนตัว',
   ],
   cookies: ['cookie', 'ciasteczk', 'galletas', 'témoins'],
   terms: [
     'terms', 'regulamin', 'agb', 'cgv', 'cgu', 'conditions générales', 'términos', 'termos', 'condizioni', 'voorwaarden', 'nutzungsbedingungen',
     'obchodní podmínky', 'villkor', 'vilkår', 'ehdot', 'şartlar', '利用規約', '이용약관', '条款',
+    'obchodné podmienky', 'noteikumi', 'sąlygos', 'tingimused', 'splošni pogoji', 'uvjeti', 'termeni și condiții', 'όροι', 'условия', 'koşulları', '條款',
   ],
   imprint: [
     'impressum', 'imprint', 'legal notice', 'mentions légales', 'mentions legales', 'aviso legal', 'note legali', 'colofon', 'colophon',

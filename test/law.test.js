@@ -74,7 +74,11 @@ test('country rules evaluate against the evidence', () => {
   assert.equal(rule(r, 'PL-01').status, 'pass');
   assert.equal(rule(r, 'PL-04').status, 'fail');
   assert.equal(rule(r, 'EU-A1a').status, 'pass');
-  for (const x of r.compliance.sets.flatMap((s) => s.results)) assert.ok(x.maxPenalty, `${x.id} has no max penalty`);
+  // Good practice is not a legal duty and has no penalty; every legal row names its maximum.
+  for (const x of r.compliance.sets.flatMap((s) => s.results)) {
+    if (x.kind === 'practice') assert.equal(x.maxPenalty, null, `${x.id} is good practice and must not show a penalty`);
+    else assert.ok(x.maxPenalty, `${x.id} has no max penalty`);
+  }
   assert.ok(r.scores.compliance !== r.scores.complianceCore, 'overall score includes the extra rule sets');
 });
 

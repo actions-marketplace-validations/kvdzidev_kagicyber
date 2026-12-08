@@ -49,7 +49,7 @@ test('an EU representative is required only from a clearly non-EU operator', () 
   const ctx = (list) => ({ jurisdictions: { list, eu: true }, texts: { privacy: '', any: '' } });
   assert.equal(evaluateRule(rule, ctx([{ code: 'US', confidence: 'medium' }, { code: 'PL', confidence: 'high' }])).status, 'na');
   assert.equal(evaluateRule(rule, ctx([{ code: 'US', confidence: 'low' }])).status, 'na');
-  assert.equal(evaluateRule(rule, ctx([{ code: 'US', confidence: 'high' }])).status, 'fail');
+  assert.equal(evaluateRule(rule, ctx([{ code: 'US', confidence: 'high' }])).status, 'manual', 'establishment is a heuristic and art. 27(2) has an exemption: never FAIL');
 });
 
 test('site types need real evidence', () => {
@@ -118,5 +118,5 @@ test('the standard list of exceptions in terms does not hide a missing withdrawa
     terms: 'Konsument może odstąpić od umowy w terminie 14 dni bez podania przyczyny. Prawo odstąpienia od umowy nie przysługuje konsumentowi w odniesieniu do umowy, w której przedmiotem świadczenia jest rzecz wyprodukowana według specyfikacji konsumenta.',
   }));
   assert.equal(statusOf(law, 'SHOP-02'), 'pass');
-  assert.equal(statusOf(law, 'SHOP-03'), 'fail');
+  assert.equal(statusOf(law, 'SHOP-03'), 'partial', 'the model form is missing; the shop may give it at checkout or by e-mail, so PARTIAL');
 });

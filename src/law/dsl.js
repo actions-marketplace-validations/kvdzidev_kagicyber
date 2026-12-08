@@ -27,6 +27,15 @@
  *   withdrawal 'info' | 'form': a rule about the right of withdrawal. When the site says the right does not apply
  *             to its products (e.g. personalised goods), 'info' passes (that statement is the required
  *             information) and 'form' becomes MANUAL (a form is only needed for goods one can withdraw from)
+ *   kind      what the basis is: 'law' (default), 'guidance' (regulator guidance interpreting the law) or 'practice'
+ *             (good practice, no legal duty). Guidance gives at most PARTIAL in the EU-wide checklists (FAIL only in
+ *             the national module of the regulator that enforces it); good practice never fails, carries no weight
+ *             in the score and has no penalty
+ *   effectiveFrom / effectiveUntil  'YYYY-MM-DD': before the start date the row is MANUAL ("not yet in force"),
+ *             after the end date it is N/A, so dated rules switch without a new release
+ *   source    URL (or array of URLs) of the primary source the rule was checked against
+ *   checked   date the rule was last checked against that source ('YYYY-MM-DD')
+ *   penalty   penalty text for this rule; null for no penalty (overrides the penalty table)
  */
 export const link = (...keywords) => ({ type: 'link', keywords });
 export const text = (pattern, where = 'any') => ({ type: 'text', patterns: [].concat(pattern), where });
@@ -60,8 +69,17 @@ export function R(id, title, weight, basis, check, fix, opt = {}) {
     note: opt.note || null,
     entity: opt.entity || null,
     withdrawal: opt.withdrawal || null,
+    kind: opt.kind || 'law',
+    effectiveFrom: opt.effectiveFrom || null,
+    effectiveUntil: opt.effectiveUntil || null,
+    source: opt.source ? [].concat(opt.source) : [],
+    checked: opt.checked || null,
+    ...('penalty' in opt ? { penalty: opt.penalty } : {}),
   };
 }
+
+/** Label shown before the legal basis of guidance and good-practice rows. */
+export const KIND_LABEL = { guidance: 'Regulator guidance', practice: 'Good practice, not a legal requirement' };
 
 /** Shared multilingual patterns. */
 export const P = {

@@ -92,7 +92,8 @@ export async function audit(target, opts = {}) {
   const seo = runSeoChecks(ev, { tech });
   const host = ev.host;
   for (const c of checks) {
-    c.maxPenalty = maxPenalty(c.key, pj);
+    // Weight 0 marks a good-practice row (e.g. accessibility on a site outside the EAA): no legal penalty.
+    c.maxPenalty = c.weight === 0 ? null : maxPenalty(c.key, pj);
     c.fingerprint = fingerprint('C', c.key, host);
   }
   for (const c of seo) c.fingerprint = fingerprint('SEO', c.key, host);
@@ -224,7 +225,8 @@ const PILLAR = { compliance: 'Compliance', security: 'Security', seo: 'SEO/GEO' 
 function buildFixFirst(findings, checks, seo) {
   const items = [
     ...findings.filter((f) => ['critical', 'high', 'medium'].includes(f.severity)).map((f) => ({ pillar: PILLAR.security, id: f.id, rank: { critical: 0, high: 1, medium: 3 }[f.severity], level: f.severity.toUpperCase(), title: f.title, why: f.evidence, fix: f.fix, effort: f.effort })),
-    ...checks.filter((c) => c.status === 'fail' || c.status === 'partial').map((c) => ({ pillar: PILLAR.compliance, id: c.id, rank: (c.status === 'fail' ? 1 : 2.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix, penalty: c.maxPenalty })),
+    // Good-practice rows (weight 0) are recommendations, not legal gaps: they never make the priority list.
+    ...checks.filter((c) => (c.status === 'fail' || c.status === 'partial') && c.weight > 0).map((c) => ({ pillar: PILLAR.compliance, id: c.id, rank: (c.status === 'fail' ? 1 : 2.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix, penalty: c.maxPenalty })),
     ...seo.filter((c) => c.status === 'fail' || (c.status === 'partial' && c.weight >= 2)).map((c) => ({ pillar: PILLAR.seo, id: c.id, rank: (c.status === 'fail' ? 2 : 3.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix })),
   ];
   return items.sort((a, b) => a.rank - b.rank || sevRank(a.level.toLowerCase()) - sevRank(b.level.toLowerCase())).slice(0, 10);

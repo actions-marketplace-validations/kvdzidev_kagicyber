@@ -1,60 +1,188 @@
 {
-  "_note": "Indicative statutory maxima as of November 2026. Not predictions. Items marked verify need confirmation in a primary source.",
+  "_note": "Statutory maximum penalties, checked 2026-12-07. Not predictions. Each entry names the kind of sanction where known (administrative fine, criminal fine, court fine, civil claim, litigation risk). Items marked verify need confirmation in a primary source. A trigger matches a rule ID exactly or as a prefix.",
   "EU": [
-    { "law": "GDPR", "max": "EUR 20M or 4% of worldwide annual turnover (whichever is higher)", "triggers": ["EU-A2", "EU-A3", "EU-A4", "EU-A6"] },
-    { "law": "Consumer law (Omnibus, widespread infringements)", "max": "at least 4% of annual turnover in the member states concerned, or EUR 2M where turnover is unknown", "triggers": ["SHOP", "EU-A8"] },
-    { "law": "DSA", "max": "6% of worldwide annual turnover", "triggers": ["SAAS-01", "SAAS-02"] },
-    { "law": "AI Act art. 50", "max": "EUR 15M or 3% of worldwide annual turnover", "triggers": ["EU-A7"] }
+    { "law": "GDPR art. 83(5)", "max": "administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher", "triggers": ["EU-A2", "EU-A4", "EU-A6"] },
+    { "law": "GDPR art. 83(4)", "max": "administrative fine up to EUR 10M or 2% of worldwide annual turnover, whichever is higher", "triggers": ["SAAS-04", "EU-A9"] },
+    { "law": "ePrivacy Directive art. 5(3) (national law)", "max": "set nationally (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher", "triggers": ["EU-A3"] },
+    { "law": "E-Commerce Directive art. 5 (national law)", "max": "set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)", "triggers": ["EU-A1a", "EU-A1b", "EU-A1c", "EU-A1d", "EU-A1e", "EU-A1g", "EU-A1h"] },
+    { "law": "ePrivacy Directive art. 13 (unsolicited marketing)", "max": "set nationally (art. 13 and 15a)", "triggers": ["EU-A5"] },
+    { "law": "Consumer law (UCPD, CRD; Omnibus Directive)", "max": "set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)", "triggers": ["SHOP-01", "SHOP-02", "SHOP-03", "SHOP-04", "SHOP-06", "SHOP-07", "SHOP-08", "SHOP-11", "SHOP-14", "EU-A8", "EU-A1f", "FIN-10"] },
+    { "law": "Price Indication Directive 98/6/EC (as amended by 2019/2161)", "max": "set nationally (art. 8 gives only criteria; no EU amount)", "triggers": ["SHOP-05", "SHOP-13"] },
+    { "law": "European Accessibility Act (EU) 2019/882 art. 30", "max": "set nationally (no EU amount), e.g. Germany up to EUR 100,000 (§ 37 BFSG); service microenterprises are exempt", "triggers": ["SHOP-10"] },
+    { "law": "GPSR (EU) 2023/988 art. 44", "max": "set nationally (no EU amount)", "triggers": ["SHOP-12"] },
+    { "law": "Digital Content Directive (EU) 2019/770 art. 21", "max": "set nationally (no EU amount)", "triggers": ["SAAS-06"] },
+    { "law": "DSA", "max": "up to 6% of worldwide annual turnover (national cap, art. 52(3)); 1% for incorrect information or refusing an inspection", "triggers": ["SAAS-01", "SAAS-02"] },
+    { "law": "Data Act art. 40", "max": "set by each member state; data protection authorities impose GDPR-level fines only for chapters II, III and V (switching duties fall under national penalties)", "triggers": ["SAAS-05"] },
+    { "law": "AI Act art. 50", "max": "administrative fine up to EUR 15M or 3% of worldwide annual turnover, whichever is higher; SMEs and start-ups: whichever is lower (art. 99(4), 99(6))", "triggers": ["EU-A7"] },
+    { "law": "Financial-services supervision (PSD2, CCD2, MiFID II, AML)", "max": "set nationally by the financial supervisor (PSD2 art. 103 and CCD2 art. 44 give no EU amounts)", "triggers": ["FIN-01", "FIN-02", "FIN-03", "FIN-04", "FIN-06", "FIN-08", "FIN-09"] },
+    { "law": "MiCA art. 111(3)", "max": "national maximums of at least EUR 5M or, for legal entities, at least 3% (white papers and marketing communications), 5% (crypto-asset service providers) or 12.5% (token issuers) of annual turnover", "triggers": ["FIN-07"] }
   ],
   "PL": [
-    { "law": "UOKiK (consumer collective interests)", "max": "up to 10% of turnover", "triggers": ["PL-09", "SHOP"] },
-    { "law": "UKE under Prawo komunikacji elektronicznej", "max": "up to 3% of revenue (verify)", "triggers": ["PL-06"] },
-    { "law": "UODO (GDPR)", "max": "EUR 20M or 4%", "triggers": ["PL-07", "PL-08"] }
+    { "law": "UOKiK (collective consumer interests, art. 24 and art. 106 ust. 1 pkt 4 uokik)", "max": "administrative fine up to 10% of the previous year's turnover (up to EUR 2M where turnover data are missing, art. 106 ust. 8)", "triggers": ["PL-09", "PL-13", "SHOP-01", "SHOP-02", "SHOP-03", "SHOP-05", "SHOP-06", "SHOP-07", "SHOP-08", "SHOP-11", "SHOP-13", "SHOP-14"] },
+    { "law": "Inspekcja Handlowa (art. 6 of the price information act)", "max": "administrative fine up to PLN 20,000; up to PLN 40,000 for at least three breaches within 12 months", "triggers": ["PL-09", "SHOP-05", "SHOP-13"] },
+    { "law": "UKE (art. 399 with art. 444 ust. 1 pkt 82 and art. 446 ust. 1 PKE)", "max": "administrative fine up to 3% of the previous calendar year's revenue; also up to 300% of the monthly salary of the person managing the company (art. 444 ust. 4)", "triggers": ["PL-06"] },
+    { "law": "UKE (art. 398 with art. 444 ust. 1 pkt 81 and art. 446 ust. 5 PKE, marketing without consent)", "max": "administrative fine up to 3% of revenue or up to PLN 1,000,000, whichever is higher; also an act of unfair competition (art. 398 ust. 4)", "triggers": ["PL-14"] },
+    { "law": "UODO (GDPR art. 83(5))", "max": "administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher; public-finance units, research institutes and the NBP up to PLN 100,000, state and local cultural institutions up to PLN 10,000 (art. 102 of the Personal Data Protection Act)", "triggers": ["PL-07", "PL-08"] },
+    { "law": "Art. 595 § 1 KSH (company data on the website)", "max": "fine of up to PLN 5,000 for board members (criminal-law fine); no administrative fine for art. 5 UŚUDE", "triggers": ["PL-03", "PL-04", "PL-05"] },
+    { "law": "Art. 8 UŚUDE (terms of electronic services)", "max": "no administrative fine; terms not made available before the contract do not bind (art. 8 ust. 2)", "triggers": ["PL-01", "PL-02"] },
+    { "law": "Art. 73 of the accessibility act of 26.04.2024 (Dz.U. 2024 poz. 731)", "max": "administrative fine up to ten times the average monthly salary in the national economy, not more than 10% of the previous year's turnover; imposed by the President of PFRON or the market-surveillance authority; service microenterprises are exempt (art. 4 pkt 1)", "triggers": ["PL-11", "SHOP-10"] },
+    { "law": "Withdrawal function (Directive (EU) 2023/2673)", "max": "no Polish penalty until transposition; in cross-border sales the foreign law applies", "triggers": ["PL-10", "SHOP-04"] }
   ],
   "DE": [
-    { "law": "Impressum (§ 33 DDG)", "max": "up to EUR 50,000", "triggers": ["DE-01", "DE-02", "DE-03", "DE-04"] },
-    { "law": "TDDDG cookies", "max": "up to EUR 300,000", "triggers": ["DE-05"] },
-    { "law": "Abmahnung (competitors / associations)", "max": "cease-and-desist costs + contractual penalties", "triggers": ["DE-07", "DE-08", "DE-09", "DE-10", "DE-11"] }
+    { "law": "Impressum (§ 33 Abs. 2 Nr. 1 with Abs. 6 Nr. 3 DDG)", "max": "administrative fine up to EUR 50,000; plus cease-and-desist letters (Abmahnung, civil)", "triggers": ["DE-01", "DE-02", "DE-03", "DE-04"] },
+    { "law": "TDDDG cookies (§ 28 Abs. 1 Nr. 13 with Abs. 2)", "max": "administrative fine up to EUR 300,000", "triggers": ["DE-05"] },
+    { "law": "Google Fonts (GDPR art. 82 civil claims)", "max": "litigation risk: LG München I, 3 O 17493/20, awarded one plaintiff EUR 100; mass claims held abusive (LG München I, 4 O 13063/22); questions pending before the CJEU after BGH VI ZR 258/24", "triggers": ["DE-07"] },
+    { "law": "Abmahnung (competitors / associations)", "max": "cease-and-desist costs and contractual penalties (civil)", "triggers": ["DE-08", "DE-09", "DE-10", "DE-11"] },
+    { "law": "BFSG (§ 37 Abs. 2)", "max": "administrative fine up to EUR 100,000 (e.g. breach of § 14 Abs. 1); up to EUR 10,000 for other breaches", "triggers": ["DE-12"] }
   ],
-  "AT": [{ "law": "ECG / MedienG", "max": "administrative fines up to EUR 3,000 (ECG) and EUR 20,000 (MedienG) (verify)", "triggers": ["AT-01", "AT-02", "AT-03"] }],
+  "AT": [
+    { "law": "ECG / MedienG", "max": "administrative fine up to EUR 3,000 (§ 26 Abs. 1 Z 1 ECG) and up to EUR 20,000 (§ 27 Abs. 1 MedienG)", "triggers": ["AT-01", "AT-03", "AT-05"] },
+    { "law": "Company register data (§ 14 UGB)", "max": "coercive fines (Zwangsstrafen) of the register court (§ 14 Abs. 5 UGB, § 24 FBG)", "triggers": ["AT-02"] },
+    { "law": "TKG 2021 cookies (§ 188 Abs. 4 Z 24)", "max": "administrative fine up to EUR 50,000 (missing information contrary to § 165 Abs. 3); GDPR route up to EUR 20M or 4%", "triggers": ["AT-04"] },
+    { "law": "FAGG § 19", "max": "administrative fine up to EUR 1,450 (Abs. 1, e.g. missing withdrawal function, Z 6a); up to 4% of annual turnover (EUR 2M where unknown) in actions under art. 21 of Regulation (EU) 2017/2394 (Abs. 3)", "triggers": ["AT-06", "SHOP-04"] }
+  ],
   "FR": [
-    { "law": "Missing mentions légales (LCEN)", "max": "EUR 375,000 for legal entities, EUR 75,000 + 1 year for individuals", "triggers": ["FR-01", "FR-04", "FR-05"] },
-    { "law": "CNIL cookies", "max": "scales with worldwide turnover (Google EUR 325M, Shein EUR 150M in 2025) (verify cap)", "triggers": ["FR-06"] },
-    { "law": "DGCCRF consumer law", "max": "administrative fines up to EUR 75,000 per breach for legal entities", "triggers": ["FR-08", "FR-09", "FR-10"] }
+    { "law": "LCEN art. 1-2 (mentions légales)", "max": "1 year and EUR 75,000 for individuals and managers; legal entities up to EUR 375,000 plus penalties under Code pénal art. 131-39 2° and 9° (criminal)", "triggers": ["FR-01", "FR-02", "FR-03", "FR-04", "FR-05"] },
+    { "law": "RCS data (Code de commerce R123-237)", "max": "4th-class petty offence (contravention)", "triggers": ["FR-02"] },
+    { "law": "CNIL cookies (Loi 78-17 art. 20 IV 7°)", "max": "administrative fine up to EUR 10M or 2% of worldwide turnover, whichever is higher, for breaches of art. 82; EUR 20M / 4% only in the cases of GDPR art. 83(5)-(6)", "triggers": ["FR-06"] },
+    { "law": "DGCCRF, online termination (L215-1-1)", "max": "administrative fine up to EUR 15,000 for individuals / EUR 75,000 for legal entities", "triggers": ["FR-09"] },
+    { "law": "DGCCRF, consumer mediator (L616-1; sanction L641-1)", "max": "administrative fine up to EUR 3,000 for individuals / EUR 15,000 for legal entities", "triggers": ["FR-10"] }
   ],
-  "IT": [{ "law": "AGCM unfair commercial practices", "max": "up to EUR 10M or 4% of turnover", "triggers": ["SHOP", "EU-A8"] }, { "law": "Garante (GDPR / cookies)", "max": "EUR 20M or 4%", "triggers": ["IT-02", "IT-03"] }],
-  "ES": [{ "law": "LSSI-CE cookies and aviso legal", "max": "EUR 30k (minor) / EUR 150k (serious) / EUR 600k (very serious)", "triggers": ["ES-01", "ES-02", "ES-04"] }],
-  "NL": [{ "law": "ACM (Telecommunicatiewet)", "max": "up to EUR 900,000 per violation or 10% of turnover", "triggers": ["NL-04"] }],
-  "IE": [{ "law": "ePrivacy Regulations (marketing)", "max": "up to EUR 250,000 per offence for companies (criminal)", "triggers": ["IE-03"] }],
+  "IT": [
+    { "law": "AGCM unfair commercial practices (Codice del consumo art. 27)", "max": "administrative fine EUR 5,000-10,000,000 per practice (art. 27(9)); up to 4% of annual turnover (EUR 2M where unknown) in actions under art. 21 of Regulation (EU) 2017/2394 (art. 27(9-bis))", "triggers": ["SHOP-01", "SHOP-02", "SHOP-03", "SHOP-04", "SHOP-06", "SHOP-07", "SHOP-08", "SHOP-11", "SHOP-14", "EU-A8"] },
+    { "law": "Garante (GDPR / cookies, Codice privacy art. 166(2))", "max": "administrative fine up to EUR 20M or 4% (breaches of art. 122 fall under GDPR art. 83(5))", "triggers": ["IT-02", "IT-03"] },
+    { "law": "Partita IVA / art. 2250 c.c.", "max": "missing Partita IVA on the homepage: EUR 258-2,065 (verify); art. 2250 c.c.: fine under art. 2630 c.c. (verify current amounts)", "triggers": ["IT-01", "IT-05"] }
+  ],
+  "ES": [
+    { "law": "LSSI-CE cookies (art. 22.2)", "max": "minor (leve) infringement (art. 38.4 g)): administrative fine up to EUR 30,000 (art. 39.1); serious (grave, EUR 30,001-150,000) only on repetition within 3 years (art. 38.3 i))", "triggers": ["ES-04"] },
+    { "law": "LSSI-CE aviso legal (art. 10)", "max": "missing NIF or register data: minor (leve) infringement (art. 38.4 b)), administrative fine up to EUR 30,000; a material breach of art. 10.1 a) or f): serious (grave, art. 38.3 b)), EUR 30,001-150,000", "triggers": ["ES-01", "ES-02", "ES-03"] },
+    { "law": "TRLGDCU and regional consumer laws", "max": "amounts depend on the region (verify); breaches of Ley 10/2025 fall under the same regime", "triggers": ["ES-05", "ES-07", "ES-08", "ES-09", "ES-10"] }
+  ],
+  "NL": [{ "law": "ACM / AP (Telecommunicatiewet art. 11.7a)", "max": "up to EUR 900,000 per violation or 10% of turnover (verify); where personal data are processed, the AP under the GDPR up to EUR 20M or 4%", "triggers": ["NL-01", "NL-04"] }],
+  "IE": [
+    { "law": "S.I. 336/2011 reg. 5 (cookies)", "max": "enforcement notice (reg. 17); failing to comply with the notice is an offence with a class A fine on summary conviction (reg. 17(10), 27(1)); where personal data are processed, the DPC under the GDPR up to EUR 20M or 4%", "triggers": ["IE-01"] },
+    { "law": "S.I. 336/2011 reg. 13 (marketing)", "max": "class A fine on summary conviction; on indictment up to EUR 250,000 (legal entity) or EUR 50,000 (individual); each message is a separate offence (reg. 13(13)(b), 13(15)) (criminal)", "triggers": ["IE-03"] },
+    { "law": "Companies Act 2014 s. 151(6)", "max": "category 4 offence by the company and every officer in default (criminal)", "triggers": ["IE-02", "IE-04"] }
+  ],
+  "SE": [{ "law": "LEK ch. 9 § 28 (cookies)", "max": "no administrative fee (not listed in ch. 12 § 1); PTS orders under ch. 11 § 6 (with a conditional fine, vite) and a criminal fine (böter) under ch. 13 § 2; where personal data are processed, IMY under the GDPR up to EUR 20M or 4%", "triggers": ["SE-C"] }],
+  "DK": [{ "law": "Cookie Order (BEK 1148/2011) § 5", "max": "criminal fine imposed by a court after a police report (no statutory cap)", "triggers": ["DK-C", "DK-04"] }],
+  "FI": [{ "law": "Act 917/2014 § 205 (cookies)", "max": "Traficom orders with a conditional fine (§ 330, § 332); an intentional breach is punishable by a criminal fine (§ 349); no administrative fee; the Data Protection Ombudsman under the GDPR where personal data are processed", "triggers": ["FI-C", "FI-02", "FI-03"] }],
+  "EE": [{ "law": "ESS § 102 (cookies)", "max": "no national opt-in rule (§ 102(3) is opt-out); where personal data are processed, the Data Protection Inspectorate under the GDPR", "triggers": ["EE-C"] }],
+  "LV": [{ "law": "ISPL art. 7.1 (cookies)", "max": "no fine in the ISPL (orders under art. 13); the DVI under the GDPR where personal data are processed", "triggers": ["LV-C"] }],
+  "HR": [{ "law": "ZEK art. 43(4) (cookies; sanction art. 170(1)(12))", "max": "administrative fine EUR 13,270-132,720 for a legal entity (plus EUR 2,650-13,270 for the responsible person); AZOP under the GDPR", "triggers": ["HR-C"] }],
+  "MT": [{ "law": "S.L. 586.01 reg. 13 (cookies)", "max": "IDPC administrative fine up to EUR 23,293.73 per breach plus EUR 2,329.37 for each day it continues; GDPR where personal data are processed", "triggers": ["MT-C"] }],
+  "RO": [
+    { "law": "Legea 506/2004 art. 13 (cookies, ANSPDCP)", "max": "fine RON 5,000-100,000; for turnover above RON 5M up to 2% of turnover", "triggers": ["RO-C"] },
+    { "law": "ANPC (OG 21/1992)", "max": "amount verify", "triggers": ["RO-01"] },
+    { "law": "Legea 31/1990 (company data)", "max": "sanction verify", "triggers": ["RO-02"] }
+  ],
+  "CZ": [
+    { "law": "ÚOOÚ (§ 89(3) ZEK enforced with the GDPR)", "max": "administrative fine up to EUR 20M or 4% (e.g. order of 18.07.2023 for CZK 602,000)", "triggers": ["CZ-02"] },
+    { "law": "Registry court (§ 104, § 107 of Act No. 304/2013 Coll.)", "max": "fine up to CZK 100,000 after a request (verify)", "triggers": ["CZ-01"] }
+  ],
+  "SK": [{ "law": "RÚ, § 124 ods. 3 of Act No. 452/2021 Z. z. (cookies)", "max": "administrative fine from EUR 200 to 5% of turnover (non-entrepreneurs EUR 200-20,000)", "triggers": ["SK-02", "SK-C"] }],
+  "HU": [{ "law": "Consumer-protection authority (Ektv. § 16/A)", "max": "amount verify", "triggers": ["HU-01", "HU-02"] }],
   "GB": [
-    { "law": "UK GDPR and PECR (after DUAA 2025)", "max": "£17.5M or 4% of global turnover", "triggers": ["GB-02", "GB-03"] },
-    { "law": "DMCCA 2024 (CMA direct enforcement)", "max": "up to 10% of global turnover", "triggers": ["GB-05", "GB-06"] }
+    { "law": "UK GDPR", "max": "administrative fine up to GBP 17.5M or 4% of worldwide annual turnover, whichever is higher", "triggers": ["GB-03", "GB-08"] },
+    { "law": "PECR (from 5 Feb 2026, DUA Act 2025 s. 115, Sch. 13)", "max": "administrative fine up to GBP 17.5M or 4% of worldwide turnover", "triggers": ["GB-02"] },
+    { "law": "Trading disclosures (SI 2015/17 reg 28)", "max": "criminal fine up to level 3 on the standard scale plus a daily default fine of up to one-tenth of level 3", "triggers": ["GB-01"] },
+    { "law": "DMCCA 2024 (CMA direct enforcement)", "max": "administrative fine up to GBP 300,000 or, if higher, 10% of worldwide turnover; GBP 150,000 or 5% for breaching directions or undertakings", "triggers": ["GB-05", "GB-06"] },
+    { "law": "Online Safety Act 2023 (Sch. 13 para 4)", "max": "up to GBP 18M or 10% of qualifying worldwide revenue", "triggers": ["GB-07"] }
   ],
-  "CH": [{ "law": "FADP criminal fines", "max": "up to CHF 250,000 on responsible individuals", "triggers": ["CH-01"] }],
-  "TR": [{ "law": "KVKK administrative fines", "max": "up to ~TRY 17.1M per violation (2026 indexation)", "triggers": ["TR-01", "TR-02", "TR-03"] }],
+  "CH": [
+    { "law": "FADP art. 60 and 64 (criminal fines)", "max": "up to CHF 250,000 on the responsible private individuals for an intentional breach of the information duties (art. 19, 21), on complaint only; the company itself up to CHF 50,000 where identifying the individual would be disproportionate (art. 64)", "triggers": ["CH-01"] },
+    { "law": "UWG art. 23 Abs. 1", "max": "intentional unfair competition under art. 3 (including lit. s), on complaint: custodial sentence of up to 3 years or a monetary penalty (criminal)", "triggers": ["CH-02"] },
+    { "law": "FMG art. 53", "max": "fine up to CHF 5,000 for other breaches of telecommunications law (whether it applies to art. 45c is unverified, verify)", "triggers": ["CH-04"] }
+  ],
+  "TR": [
+    { "law": "KVKK art. 18(1)(a) (clarification notice, art. 10)", "max": "administrative fine TRY 85,437-1,709,200 (2026; amounts indexed every 1 January, 2027 values pending)", "triggers": ["TR-01"] },
+    { "law": "KVKK art. 18(1)(ç) (VERBIS, art. 16)", "max": "administrative fine TRY 341,809-17,092,242 (2026; amounts indexed every 1 January, 2027 values pending)", "triggers": ["TR-03"] },
+    { "law": "Law 6563 art. 12(1)(d) (ETBİS)", "max": "administrative fine TRY 79,230-396,150 (per the Ministry of Trade; check the year)", "triggers": ["TR-05"] }
+  ],
   "US": [
-    { "law": "FTC Act / COPPA", "max": "civil penalty ~$53,088 per violation", "triggers": ["US-01", "US-02", "US-04"] },
-    { "law": "TCPA", "max": "$500-$1,500 per message (private actions)", "triggers": ["US-06"] }
+    { "law": "FTC rules and orders (16 CFR 1.98)", "max": "civil penalty up to USD 53,088 per violation of an FTC rule or order (2025 level kept for 2026), e.g. COPPA, CAN-SPAM (per e-mail), ROSCA, Reviews Rule (16 CFR 465); a first §5 deception without a rule or order violation carries no civil penalty", "triggers": ["US-01", "US-02", "US-03", "US-04", "US-07"] },
+    { "law": "ADA Title III / Unruh Act", "max": "litigation risk: ADA Title III injunctions and attorney fees; Unruh Act at least USD 4,000 per violation (Civ. Code §52(a), civil damages)", "triggers": ["US-05"] },
+    { "law": "TCPA", "max": "USD 500 per call or text, up to USD 1,500 if wilful or knowing (47 U.S.C. 227(b)(3), (c)(5); private actions)", "triggers": ["US-06"] }
   ],
   "US-CA": [
-    { "law": "CCPA", "max": "$2,663 per violation / $7,988 per intentional violation", "triggers": ["USCA-03", "USCA-04", "USCA-05"] },
-    { "law": "CIPA (private suits)", "max": "$5,000 per violation", "triggers": ["USCA-06"] }
+    { "law": "CCPA", "max": "USD 2,663 per violation; USD 7,988 if intentional or involving consumers under 16 (Civ. Code §1798.155(a), §1798.199.90(a)); data-breach private action USD 107-799 per consumer (CPI 2025-26; next adjustment 1 Jan 2027)", "triggers": ["USCA-03", "USCA-04", "USCA-05"] },
+    { "law": "CIPA (private suits)", "max": "litigation risk: the greater of USD 5,000 per violation or 3x actual damages (Penal Code §637.2(a)); from 1 Jan 2027 claims under §638.51 against private entities only by the Attorney General (SB 690)", "triggers": ["USCA-06"] }
   ],
-  "US-STATES": [{ "law": "State AG enforcement", "max": "typically $7,500 per violation (Colorado up to $20,000)", "triggers": ["USST-01", "USST-02"] }],
+  "US-STATES": [
+    { "law": "State AG enforcement", "max": "typically up to USD 7,500 per violation (VA, TX); Colorado up to USD 20,000 (USD 50,000 against elderly persons)", "triggers": ["USST-01", "USST-02", "USST-03"] },
+    { "law": "N.Y. Gen. Bus. Law §349-a", "max": "AG enforcement, up to USD 1,000 per violation", "triggers": ["USST-04"] },
+    { "law": "Illinois BIPA (740 ILCS 14/20)", "max": "USD 1,000 (negligent) / USD 5,000 (intentional or reckless) per person (private actions)", "triggers": ["USST-06"] }
+  ],
   "CA": [
-    { "law": "Québec Law 25", "max": "administrative penalties up to C$10M or 2%; penal fines up to C$25M or 4%", "triggers": ["CAN-03", "CAN-04"] },
-    { "law": "CASL", "max": "up to C$10M per violation", "triggers": ["CAN-02"] },
-    { "law": "Competition Act", "max": "the greater of CAD 10M (CAD 15M for repeat orders), 3× the benefit, or 3% of worldwide gross revenue", "triggers": ["CAN-06"] }
+    { "law": "PIPEDA", "max": "no administrative fines; OPC findings and Federal Court remedies; fines up to CAD 100,000 only for offences under s. 28; Bill C-36 (penalties up to CAD 10M or 3%) is at second reading", "triggers": ["CAN-01"] },
+    { "law": "Québec P-39.1 (Law 25)", "max": "administrative monetary penalties up to CAD 10M or 2% of worldwide turnover (s. 90.12) for failures listed in s. 90.1; penal fines CAD 15,000-25M or 4% (s. 91)", "triggers": ["CAN-04"] },
+    { "law": "Québec P-39.1 s. 3.1", "max": "no direct penalty; the CAI may issue an order, and breaching it is an offence (s. 91(10))", "triggers": ["CAN-03"] },
+    { "law": "CASL s. 20(4)", "max": "administrative monetary penalty up to CAD 10M per violation (CAD 1M for individuals)", "triggers": ["CAN-02"] },
+    { "law": "Charter of the French Language (OQLF)", "max": "order (s. 177); failing to comply is an offence, CAD 3,000-30,000 (CAD 700-7,000 for individuals), doubled and tripled for subsequent offences (s. 205, 207)", "triggers": ["CAN-05"] },
+    { "law": "Competition Act s. 74.1(1)(c)", "max": "corporations: the greater of CAD 10M (CAD 15M for subsequent orders) and 3x the benefit or, if that cannot be determined, 3% of annual worldwide gross revenues (administrative monetary penalty)", "triggers": ["CAN-06"] }
   ],
-  "BR": [{ "law": "LGPD", "max": "2% of Brazilian revenue, capped at R$50M per infraction", "triggers": ["BR-01"] }],
-  "KR": [{ "law": "PIPA", "max": "up to 3% of total revenue (10% in aggravated cases, 2026 amendment)", "triggers": ["KR-01"] }],
-  "CN": [{ "law": "PIPL", "max": "up to CNY 50M or 5% of previous-year revenue", "triggers": ["CN-02", "CN-03"] }],
-  "IN": [{ "law": "DPDP Act (from 13 May 2027)", "max": "up to INR 250 crore per breach", "triggers": ["IN-04"] }],
-  "AU": [{ "law": "Privacy Act", "max": "the greater of A$50M, 3× the benefit, or 30% of adjusted turnover", "triggers": ["AU-01", "AU-03"] }, { "law": "Australian Consumer Law", "max": "the greater of A$50M, 3× the benefit, or 30% of adjusted turnover", "triggers": ["AU-05"] }],
-  "SG": [{ "law": "PDPA", "max": "up to 10% of Singapore turnover or S$1M", "triggers": ["SG-01"] }],
-  "VN": [{ "law": "PDPL", "max": "up to 5% of revenue for cross-border transfer breaches", "triggers": ["VN-01"] }],
-  "SA": [{ "law": "PDPL", "max": "up to SAR 5M (doubled for repeat offences) + criminal liability", "triggers": ["SA-01"] }],
-  "NG": [{ "law": "NDPA", "max": "the higher of 2% of annual gross revenue or ₦10M for data controllers and processors of major importance (₦2M for others)", "triggers": ["NG-01", "NG-02"] }],
-  "ZA": [{ "law": "POPIA", "max": "up to R10M and/or 10 years' imprisonment", "triggers": ["ZA-03"] }],
-  "KE": [{ "law": "Data Protection Act", "max": "KES 5M or 1% of turnover, whichever is lower", "triggers": ["KE-01", "KE-02"] }]
+  "MX": [
+    { "law": "LFPDPPP art. 59", "max": "fine of 100-160,000 UMA or 200-320,000 UMA; an additional 100-320,000 UMA for persistent breaches; up to double for sensitive data", "triggers": ["MX-01"] },
+    { "law": "LFPC art. 127 (art. 7 BIS, 34)", "max": "fine MXN 760.89-2,434,847.42", "triggers": ["MX-02", "MX-03"] },
+    { "law": "LFPC art. 128 (art. 76 BIS)", "max": "fine MXN 1,093.02-4,274,960.73; particularly serious cases MXN 228,266.96-6,391,474.56 and closure (art. 128 BIS)", "triggers": ["MX-04"] }
+  ],
+  "BR": [
+    { "law": "LGPD (ANPD)", "max": "administrative fine up to 2% of revenue in Brazil, capped at BRL 50M per infraction", "triggers": ["BR-01"] },
+    { "law": "CDC art. 56-57", "max": "fine of 200 to 3,000,000 UFIR", "triggers": ["BR-02", "BR-03", "BR-05"] },
+    { "law": "ECA Digital (Lei 15.211/2025) art. 35", "max": "up to 10% of the group's revenue in Brazil or BRL 10-1,000 per user, at most BRL 50M per infraction", "triggers": ["BR-04"] }
+  ],
+  "AR": [
+    { "law": "Ley 24.240 (Disp. 954/2025 art. 7)", "max": "amounts under art. 47 (verify)", "triggers": ["AR-01", "AR-02"] },
+    { "law": "Ley 25.326 art. 31", "max": "warning, suspension, fine (ARS 1,000-100,000 in the original text, verify) or closure of the database", "triggers": ["AR-03"] }
+  ],
+  "CO": [
+    { "law": "Ley 1581 art. 23 (SIC)", "max": "fine up to 2,000 SMMLV", "triggers": ["CO-01"] },
+    { "law": "Ley 1480 art. 61 (SIC)", "max": "fine up to 2,000 SMMLV", "triggers": ["CO-02"] }
+  ],
+  "CL": [{ "law": "Ley 21.719 art. 35 (from 15 Oct 2027)", "max": "minor infringements up to 5,000 UTM, serious up to 10,000 UTM, very serious up to 20,000 UTM; up to 3x on repetition; large companies 2% / 4% of revenue. Until then Ley 19.628 applies", "triggers": ["CL-01"] }],
+  "JP": [
+    { "law": "APPI", "max": "no direct penalty for information gaps; first a PPC recommendation or order, then (for breaching an order) up to 1 year or JPY 1M and up to JPY 100M for companies (criminal; article numbering to check in e-Gov); the surcharge from the 2026 APPI amendment is announced, not yet in force", "triggers": ["JP-02"] },
+    { "law": "Tokushoho art. 12-6 (final confirmation screen)", "max": "up to 3 years or JPY 3M, companies up to JPY 100M (criminal)", "triggers": ["JP-04"] }
+  ],
+  "KR": [{ "law": "PIPA (privacy policy duties)", "max": "administrative fine (과태료) (amount verify); PIPA penalty surcharges go up to 3% of total revenue, 10% in the qualified cases of art. 64-2(2)", "triggers": ["KR-01"] }],
+  "CN": [
+    { "law": "PIPL art. 66", "max": "up to CNY 1M if the violation is not corrected after an order (responsible persons CNY 10,000-100,000); in serious cases up to CNY 50M or 5% of the previous year's turnover", "triggers": ["CN-02", "CN-03", "CN-04"] },
+    { "law": "ICP filing (Measures for the Administration of Internet Information Services)", "max": "fine CNY 5,000-50,000 after an order", "triggers": ["CN-01"] }
+  ],
+  "IN": [{ "law": "DPDP Act 2023 (mostly from 13 May 2027)", "max": "up to INR 250 crore (security safeguards), INR 200 crore (breach notification; children), INR 150 crore (significant data fiduciaries); until then IT Act s. 43A and the Consumer Protection Act 2019", "triggers": ["IN-04"] }],
+  "AU": [
+    { "law": "Privacy Act (s. 13G; APP 1.3/1.4 infringement notices)", "max": "civil penalty up to the greater of AUD 50M, 3x the benefit or 30% of adjusted turnover; infringement notices for APP 1.3/1.4: AUD 21,840 (60 units), AUD 72,800 for listed companies", "triggers": ["AU-01", "AU-03"] },
+    { "law": "Australian Consumer Law", "max": "civil penalty up to the greater of AUD 100M, 3x the benefit or 30% of adjusted turnover (from 28 Mar 2026; previously AUD 50M)", "triggers": ["AU-05"] }
+  ],
+  "NZ": [{ "law": "Privacy Act 2020", "max": "no administrative fines; compliance notices and the Human Rights Review Tribunal; offences up to NZD 10,000 (verify s. 212)", "triggers": ["NZ-01", "NZ-02"] }],
+  "SG": [{ "law": "PDPA", "max": "up to SGD 1M or, where annual Singapore turnover exceeds SGD 10M, 10% of that turnover, whichever is higher (s. 48J, verify)", "triggers": ["SG-01"] }],
+  "PH": [{ "law": "Data Privacy Act 2012", "max": "criminal penalties and NPC administrative fines (amounts verify)", "triggers": ["PH-02"] }],
+  "ID": [
+    { "law": "PDP Law (UU 27/2022)", "max": "administrative fine up to 2% of annual revenue (through the PDP Agency); criminal penalties after Law No. 1/2026 (verify)", "triggers": ["ID-01"] },
+    { "law": "PSE registration", "max": "access blocking for a missing PSE registration", "triggers": ["ID-02"] }
+  ],
+  "VN": [{ "law": "Decree 330/2026/ND-CP (from 19 Aug 2026)", "max": "consent violations up to VND 70M; under Law 91/2025/QH15 overall up to VND 3 billion, cross-border transfers up to 5% of revenue, trading in personal data up to 10x the revenue", "triggers": ["VN-01"] }],
+  "SA": [
+    { "law": "E-Commerce Law art. 18", "max": "warning; fine up to SAR 1,000,000; suspension; blocking of the store", "triggers": ["SA-01", "SA-02", "SA-03"] },
+    { "law": "PDPL art. 35-36", "max": "warning or administrative fine up to SAR 5M, doubled on repetition; disclosing sensitive data to cause harm or for gain up to 2 years and/or SAR 3M (criminal)", "triggers": ["SA-04"] }
+  ],
+  "AE": [
+    { "law": "Federal Law 15/2020 (consumer protection)", "max": "AED 100,000 per listed violation (e.g. information, advertisements and contracts in Arabic)", "triggers": ["AE-01"] },
+    { "law": "PDPL (Federal Decree-Law 45/2021)", "max": "sanctions to be set by Cabinet resolution, none in force (verify); DIFC USD 10,000-100,000; ADGM up to USD 28M", "triggers": ["AE-02"] }
+  ],
+  "EG": [
+    { "law": "Law 151/2020", "max": "fines EGP 100,000-5,000,000 depending on the breach (controller duties EGP 300,000-3M; no DPO EGP 200,000-2M; licence EGP 500,000-5M); imprisonment in some cases; doubled on repetition", "triggers": ["EG-01", "EG-02"] },
+    { "law": "Law 181/2018 art. 64", "max": "fine EGP 10,000-500,000 or the value of the product", "triggers": ["EG-03"] }
+  ],
+  "IL": [{ "law": "Accessibility regulations 5773-2013 (court claims)", "max": "court compensation without proof of damage, reported as NIS 50,000 (verify)", "triggers": ["IL-01", "IL-02"] }],
+  "NG": [{ "law": "NDPA s. 48", "max": "data controllers and processors of major importance up to the higher of NGN 10M or 2% of annual gross revenue; others up to the higher of NGN 2M or 2%", "triggers": ["NG-01", "NG-02", "NG-03"] }],
+  "ZA": [
+    { "law": "POPIA", "max": "administrative fine up to ZAR 10M (s. 109); a fine or up to 10 years only for specific offences (s. 107(a)), otherwise up to 12 months", "triggers": ["ZA-03", "ZA-05"] },
+    { "law": "ECT Act", "max": "no fine; the consumer may cancel within 14 days (s. 43(3)) and complain under s. 49", "triggers": ["ZA-01", "ZA-04"] }
+  ],
+  "KE": [{ "law": "Data Protection Act 2019", "max": "administrative fine up to KES 5M or 1% of turnover, whichever is lower (s. 63); offences up to KES 3M and/or 10 years (s. 73)", "triggers": ["KE-01", "KE-02"] }],
+  "MA": [
+    { "law": "Loi 09-08 art. 52", "max": "processing without a CNDP declaration or authorisation: fine MAD 10,000-100,000; doubled for legal entities (art. 64) and on repetition (art. 65)", "triggers": ["MA-01"] },
+    { "law": "Loi 31-08 art. 177", "max": "fine MAD 1,200-10,000 for missing distance-selling information", "triggers": ["MA-02"] }
+  ]
 }

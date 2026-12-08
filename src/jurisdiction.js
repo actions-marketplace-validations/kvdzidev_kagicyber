@@ -39,9 +39,14 @@ const CURRENCY = [
   [/C\$|\bCAD\b/, 'CA', 2], [/A\$|\bAUD\b/, 'AU', 2], [/₹|\bINR\b/, 'IN', 2], [/₩|\bKRW\b/, 'KR', 2], [/₺|\bTRY\b/, 'TR', 2],
   [/\bUSD\b|US\$/, 'US', 1], [/\bSEK\b/, 'SE', 2], [/\bDKK\b/, 'DK', 2], [/\bNOK\b/, 'NO', 2], [/\bCZK\b|\bKč\b/, 'CZ', 2],
   [/\bHUF\b|\bFt\b/, 'HU', 1], [/\bRON\b|\blei\b/, 'RO', 1], [/\bAED\b/, 'AE', 2], [/\bSAR\b/, 'SA', 2], [/\bZAR\b/, 'ZA', 2], [/₦|\bNGN\b/, 'NG', 2],
+  [/\bJPY\b/, 'JP', 2], [/\bCNY\b|\bRMB\b/, 'CN', 2], [/\bTWD\b|NT\$/, 'TW', 2], [/\bHKD\b|HK\$/, 'HK', 2], [/\bSGD\b|S\$/, 'SG', 2],
+  [/\bNZD\b|NZ\$/, 'NZ', 2], [/\bIDR\b/, 'ID', 2], [/\bVND\b|₫/, 'VN', 2],
 ];
 
-const PHONE = { 48: 'PL', 49: 'DE', 43: 'AT', 33: 'FR', 39: 'IT', 34: 'ES', 31: 'NL', 32: 'BE', 353: 'IE', 351: 'PT', 46: 'SE', 45: 'DK', 358: 'FI', 420: 'CZ', 421: 'SK', 36: 'HU', 40: 'RO', 359: 'BG', 30: 'GR', 385: 'HR', 386: 'SI', 44: 'GB', 41: 'CH', 47: 'NO', 90: 'TR', 55: 'BR', 52: 'MX', 81: 'JP', 82: 'KR', 86: 'CN', 91: 'IN', 61: 'AU', 64: 'NZ', 65: 'SG', 972: 'IL', 971: 'AE', 966: 'SA', 27: 'ZA', 234: 'NG', 254: 'KE' };
+const PHONE = { 48: 'PL', 49: 'DE', 43: 'AT', 33: 'FR', 39: 'IT', 34: 'ES', 31: 'NL', 32: 'BE', 353: 'IE', 351: 'PT', 46: 'SE', 45: 'DK', 358: 'FI', 420: 'CZ', 421: 'SK', 36: 'HU', 40: 'RO', 359: 'BG', 30: 'GR', 385: 'HR', 386: 'SI', 44: 'GB', 41: 'CH', 47: 'NO', 90: 'TR', 55: 'BR', 52: 'MX', 81: 'JP', 82: 'KR', 86: 'CN', 886: 'TW', 852: 'HK', 63: 'PH', 62: 'ID', 84: 'VN', 91: 'IN', 61: 'AU', 64: 'NZ', 65: 'SG', 972: 'IL', 971: 'AE', 966: 'SA', 27: 'ZA', 234: 'NG', 254: 'KE' };
+
+/** Chinese written in traditional characters (Taiwan, Hong Kong, Macau) is not a signal for mainland China. */
+const traditionalChinese = (tag) => /^zh-(hant|tw|hk|mo)\b/.test(tag);
 
 const COMPANY = [
   [/\bsp\.\s?z\s?o\.?\s?o\.?|\bNIP[:\s]*\d{3}-?\d{3}-?\d{2}-?\d{2}|\bKRS[:\s]*\d{10}|\bREGON\b/i, 'PL', 3],
@@ -82,8 +87,9 @@ export function detectJurisdictions(ev) {
   const seenLang = new Set();
   const seenRegion = new Set();
   for (const l of tags) {
-    const [lc, region] = l.split('-');
-    if (LANG[lc] && !seenLang.has(lc)) {
+    const [lc, script] = l.split('-');
+    const region = /^[a-z]{4}$/.test(script || '') ? l.split('-')[2] : script;
+    if (LANG[lc] && !seenLang.has(lc) && !traditionalChinese(l)) {
       seenLang.add(lc);
       add(LANG[lc], 2, `page language "${lc}"`);
     }
@@ -94,9 +100,10 @@ export function detectJurisdictions(ev) {
     }
   }
   for (const h of ev.html.hreflang) {
-    const [lang, region] = h.lang.split('-');
     if (/x-default/i.test(h.lang)) continue;
-    const code = region && COUNTRIES[region.toUpperCase()] ? region.toUpperCase() : LANG[lang.toLowerCase()];
+    const parts = h.lang.toLowerCase().split('-');
+    const region = parts.find((p, i) => i > 0 && p.length === 2);
+    const code = region && COUNTRIES[region.toUpperCase()] ? region.toUpperCase() : traditionalChinese(h.lang.toLowerCase()) ? null : LANG[parts[0]];
     add(code, 1, `hreflang ${h.lang}`);
   }
   const text = ev.html.text.slice(0, 40000);

@@ -1,4 +1,6 @@
 import { buildContext, detectLang } from './context.js';
+import { primaryLang, unsupportedLang, langNote } from './lang.js';
+import { KIND_LABEL } from './dsl.js';
 import { selectRules, NAMES } from './rules.js';
 import { rowPenalty } from './exposure.js';
 import { countryInfo } from '../jurisdiction.js';
@@ -47,7 +49,7 @@ export function evaluateRule(rule, ctx) {
     }
     case 'text': {
       const t = ctx.texts[c.where] ?? ctx.texts.any;
-      if (!t && ['privacy', 'terms', 'imprint'].includes(c.where)) return { status: rule.missing === 'partial' ? 'partial' : 'fail', evidence: `No ${c.where} page could be read.` };
+      if (!t && ['privacy', 'terms', 'imprint'].includes(c.where)) return miss(`No ${c.where} page could be read.`);
       for (const p of c.patterns) {
         const re = rx(p);
         if (re.test(t)) return { status: 'pass', evidence: `Found${c.where === 'any' ? '' : ` (${c.where})`}: ${snippet(t, re).slice(0, 140)}` };
@@ -56,11 +58,11 @@ export function evaluateRule(rule, ctx) {
     }
     case 'count': {
       const t = ctx.texts[c.where] ?? ctx.texts.any;
-      if (!t) return { status: 'fail', evidence: `No ${c.where} page could be read.` };
+      if (!t) return miss(`No ${c.where} page could be read.`);
       const found = [];
       const missing = [];
       for (const [label, p] of c.groups) (rx(p).test(t) ? found : missing).push(label);
-      const status = found.length >= c.min ? 'pass' : found.length >= Math.ceil(c.min / 2) && found.length > 0 ? 'partial' : rule.missing === 'partial' ? 'partial' : 'fail';
+      const status = found.length >= c.min ? 'pass' : found.length >= Math.ceil(c.min / 2) && found.length > 0 ? 'partial' : rule.missing;
       return { status, evidence: `${found.length}/${c.groups.length} elements found${found.length ? ` (${found.join(', ')})` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}.` };
     }
     case 'signal': {
@@ -71,12 +73,13 @@ export function evaluateRule(rule, ctx) {
     case 'lang': {
       const page = c.where === 'home' ? null : ctx.pageOf(c.where);
       const text = page ? page.text : ctx.texts.home;
-      const pageLang = ((page?.lang || '').slice(0, 2).toLowerCase() || detectLang(text)) ?? null;
-      const want = c.code === 'site' ? ctx.siteLang : c.code;
-      if (!want) return { status: 'manual', evidence: 'Site language unknown.' };
+      const pageLang = (primaryLang(page?.lang) || detectLang(text)) ?? null;
+      // code: 'site', one language, or a list for countries with several official languages (FI fi/sv, LU fr/de/lb).
+      const want = c.code === 'site' ? (ctx.siteLang ? [ctx.siteLang] : []) : [].concat(c.code);
+      if (!want.length) return { status: 'manual', evidence: 'Site language unknown.' };
       if (!page && c.where !== 'home') return miss(`No ${c.where} page found to check the language.`);
       if (!pageLang) return { status: 'manual', evidence: 'Could not determine the page language.' };
-      return pageLang === want ? { status: 'pass', evidence: `${c.where} page language: ${pageLang}.` } : miss(`${c.where} page language is "${pageLang}", expected "${want}".`);
+      return want.includes(pageLang) ? { status: 'pass', evidence: `${c.where} page language: ${pageLang}.` } : miss(`${c.where} page language is "${pageLang}", expected ${want.map((w) => `"${w}"`).join(' or ')}.`);
     }
     case 'has-lang': {
       const langs = [ctx.ev.html?.lang, ...(ctx.ev.html?.hreflang || []).map((h) => h.lang)].filter(Boolean).map((l) => l.slice(0, 2).toLowerCase());
@@ -148,7 +151,9 @@ export function evaluateRule(rule, ctx) {
       const euOperator = (ctx.jurisdictions.list || []).some((j) => countryInfo(j.code).eu && j.confidence !== 'low');
       if (!ctx.jurisdictions.eu || !top || countryInfo(top.code).eu || top.confidence === 'low' || euOperator) return { status: 'na', evidence: 'Operator appears to be in the EU (or the site does not target the EU).' };
       const re = rx('EU representative|representative in the (EU|European Union)|art(icle)?\\.? ?27|EU-Vertreter|représentant (dans l\'UE|européen)');
-      return re.test(ctx.texts.privacy || ctx.texts.any) ? { status: 'pass', evidence: 'EU representative named.' } : { status: 'fail', evidence: `Operator signals point to ${countryInfo(top.code).name} while EU users are targeted; no EU representative named.` };
+      // Where the operator is established is a heuristic, and art. 27(2) exempts occasional low-risk processing:
+      // a missing representative is PARTIAL with a request to confirm, never FAIL.
+      return re.test(ctx.texts.privacy || ctx.texts.any) ? { status: 'pass', evidence: 'EU representative named.' } : { status: rule.missing === 'fail' ? 'partial' : rule.missing, evidence: `Operator signals point to ${countryInfo(top.code).name} while EU users are targeted; no EU representative named. Confirm where the operator is established and whether the art. 27(2) exemption (occasional, low-risk processing) applies.` };
     }
     case 'manual':
       return { status: 'manual', evidence: c.how };
@@ -188,6 +193,43 @@ function withdrawalOverride(rule, ctx, r) {
   return r;
 }
 
+const day = (d) => d.toISOString().slice(0, 10);
+
+/** Rules with a start or end date: MANUAL before they apply, N/A after they stop applying. */
+function dateGate(rule, ctx, r) {
+  const today = day(ctx.now);
+  if (rule.effectiveUntil && today > rule.effectiveUntil) return { status: 'na', evidence: `No longer applies (until ${rule.effectiveUntil}).` };
+  if (rule.effectiveFrom && today < rule.effectiveFrom) return { status: 'manual', evidence: `Applies from ${rule.effectiveFrom}, not yet in force: prepare for it. Current state: ${r.evidence}` };
+  return r;
+}
+
+/**
+ * The EU-wide and site-type checklists read keywords in eight languages. On a page in another language a missing
+ * keyword says nothing about the page, so the row is MANUAL instead of FAIL. National modules are written in their
+ * own language and are not gated.
+ */
+function langGate(rule, ctx, r, setCode) {
+  if (r.status !== 'fail' && r.status !== 'partial') return r;
+  if (setCode !== 'EU' && !setCode.startsWith('type:')) return r;
+  const c = rule.check;
+  if (!['text', 'count', 'link'].includes(c.type)) return r;
+  const where = c.type === 'link' ? 'site' : c.where;
+  const code = ctx.textLang(where);
+  if (unsupportedLang(code)) return { status: 'manual', evidence: langNote(code, where === 'site' || where === 'any' || where === 'home' ? 'site' : `${where} page`) };
+  if (!code && c.type === 'count' && /^0\//.test(r.evidence)) return { status: 'manual', evidence: `None of the elements were found and the language of the ${where} page could not be determined; check it manually.` };
+  return r;
+}
+
+/**
+ * Regulator guidance gives at most PARTIAL in the EU-wide checklists (a national module whose regulator enforces it
+ * may still FAIL); good practice is never a failure, carries no weight and has no penalty.
+ */
+function kindGate(rule, r, setCode) {
+  if (rule.kind === 'practice' && (r.status === 'fail' || r.status === 'partial')) return { status: 'partial', evidence: `Recommended (not a legal requirement). ${r.evidence}` };
+  if (rule.kind === 'guidance' && r.status === 'fail' && (setCode === 'EU' || setCode.startsWith('type:'))) return { status: 'partial', evidence: `${r.evidence} (Regulator guidance, not a rule written in the law itself.)` };
+  return r;
+}
+
 function setName(code, fallback) {
   if (code.startsWith('type:')) return fallback;
   if (code === 'EU') return 'European Union (extended checklist)';
@@ -224,12 +266,19 @@ export function evaluateLaw(result, opts = {}) {
       if (!applies(rule, ctx)) continue;
       if (COVERED_BY_CORE[rule.id] && coreById[COVERED_BY_CORE[rule.id]]) continue;
       if (rule.check.type === 'signal' && core[rule.check.check]) {
-        if (set.code !== 'EU') fold(core[rule.check.check].id, label, rule.basis);
+        // A national basis is added to the core check only where the rule applies (e.g. Québec-only law).
+        const triggered = !rule.trigger || rx(rule.trigger).test(ctx.triggerText);
+        if (set.code !== 'EU' && triggered && !entityGate(rule, ctx)) fold(core[rule.check.check].id, label, KIND_LABEL[rule.kind] ? `${rule.basis} (${KIND_LABEL[rule.kind].toLowerCase()})` : rule.basis);
         continue;
       }
-      const r = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
-      const row = { id: rule.id, set: set.code, title: rule.title, weight: rule.weight, status: r.status, evidence: r.evidence, basis: rule.basis, fix: rule.fix, verify: rule.verify, note: rule.note };
-      row.maxPenalty = rowPenalty(row, set.code, pj);
+      const raw = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
+      const r = raw.status === 'na' ? raw : kindGate(rule, dateGate(rule, ctx, langGate(rule, ctx, raw, set.code)), set.code);
+      const basis = KIND_LABEL[rule.kind] ? `${KIND_LABEL[rule.kind]}: ${rule.basis}` : rule.basis;
+      const row = { id: rule.id, set: set.code, title: rule.title, weight: rule.kind === 'practice' ? 0 : rule.weight, status: r.status, evidence: r.evidence, basis, fix: rule.fix, verify: rule.verify, note: rule.note, kind: rule.kind };
+      if (rule.source?.length) row.source = rule.source;
+      if (rule.checked) row.checked = rule.checked;
+      if (rule.effectiveFrom) row.effectiveFrom = rule.effectiveFrom;
+      row.maxPenalty = rule.kind === 'practice' ? null : 'penalty' in rule ? rule.penalty : rowPenalty(row, set.code, pj);
       rows.push(row);
       results.push(row);
     }
