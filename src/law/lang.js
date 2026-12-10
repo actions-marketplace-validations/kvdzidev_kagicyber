@@ -16,6 +16,17 @@ const NAMES = {
 
 export const langName = (code) => NAMES[code] || code;
 
+/** Languages a national module's keywords and duties are written for (official or main business languages). */
+export const COUNTRY_LANGS = {
+  PL: ['pl'], DE: ['de'], AT: ['de'], CH: ['de', 'fr', 'it'], FR: ['fr'], BE: ['nl', 'fr', 'de'], LU: ['fr', 'de', 'lb'],
+  IT: ['it'], ES: ['es'], PT: ['pt'], NL: ['nl'], IE: ['en', 'ga'], GB: ['en'], SE: ['sv'], DK: ['da'], FI: ['fi', 'sv'],
+  NO: ['no'], EE: ['et'], LV: ['lv'], LT: ['lt'], CZ: ['cs'], SK: ['sk'], HU: ['hu'], RO: ['ro'], BG: ['bg'], GR: ['el'],
+  CY: ['el', 'tr'], HR: ['hr'], SI: ['sl'], MT: ['mt', 'en'], TR: ['tr'], US: ['en'], 'US-CA': ['en'], 'US-STATES': ['en'],
+  CA: ['en', 'fr'], MX: ['es'], BR: ['pt'], AR: ['es'], PE: ['es'], CO: ['es'], CL: ['es'], JP: ['ja'], KR: ['ko'],
+  CN: ['zh'], VN: ['vi'], PH: ['en', 'tl'], SG: ['en'], ID: ['id'], IN: ['en', 'hi'], AU: ['en'], NZ: ['en'],
+  SA: ['ar'], AE: ['ar', 'en'], EG: ['ar'], IL: ['he'], NG: ['en'], ZA: ['en'], KE: ['en', 'sw'], MA: ['ar', 'fr'],
+};
+
 /** Primary language subtag of a BCP 47 tag ("pt-BR" -> "pt", "nb" -> "no"). */
 export function primaryLang(tag) {
   const p = String(tag || '').trim().toLowerCase().split(/[-_]/)[0];

@@ -1,5 +1,5 @@
 import { buildContext, detectLang } from './context.js';
-import { primaryLang, unsupportedLang, langNote } from './lang.js';
+import { primaryLang, unsupportedLang, langNote, langName, COUNTRY_LANGS } from './lang.js';
 import { KIND_LABEL } from './dsl.js';
 import { selectRules, NAMES } from './rules.js';
 import { rowPenalty } from './exposure.js';
@@ -43,6 +43,14 @@ export function evaluateRule(rule, ctx) {
         const page = ctx.pageAt(hit.raw.href);
         if (page && page.status && page.status !== 200) return miss(`Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href} returned HTTP ${page.status}.`);
         return { status: 'pass', evidence: `Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href}` };
+      }
+      if (c.orCmp) {
+        // A persistent consent control is often an icon-only button: its name is in aria-label or title, or its id
+        // says it reopens the banner. The banner's own "Manage settings" button has neither and is not counted.
+        const reopen = /re-?open|revisit|(cookie|consent|privacy)[-_ ]?(settings|preferences|manage|button|icon)/i;
+        const named = (b) => b.label && (kws.some((k) => b.label.toLowerCase().includes(k)) || /cookie|consent|privacy|manage (settings|preferences)|zgod|ciasteczk/i.test(b.label));
+        const btn = (ctx.ev.html?.buttons || []).find((b) => named(b) || reopen.test(b.id) || reopen.test(b.cls));
+        if (btn) return { status: 'pass', evidence: `Button "${btn.label || btn.text || btn.id}"${btn.id ? ` (#${btn.id})` : ''} reopens the consent settings.` };
       }
       if (c.orCmp && ctx.inventory.consentManagers?.length) return { status: 'manual', evidence: `${ctx.inventory.consentManagers.join(', ')} found in the site code; check that it offers a control to re-open the consent settings that stays visible.` };
       return miss(`No link matching ${c.keywords.slice(0, 4).map((k) => `"${k}"`).join(', ')}${c.keywords.length > 4 ? ' or similar' : ''}.`);
@@ -221,6 +229,23 @@ function langGate(rule, ctx, r, setCode) {
 }
 
 /**
+ * A national module reads keywords in its country's language. When the audited version of the site is in another
+ * language (the homepage redirected to /en/) and hreflang names a version in the country's language, a missing keyword
+ * says nothing about that version: the row is MANUAL and points at it.
+ */
+function altLangGate(rule, ctx, r, setCode) {
+  if (r.status !== 'fail' && r.status !== 'partial') return r;
+  const want = COUNTRY_LANGS[setCode];
+  if (!want || !['text', 'count', 'link', 'lang'].includes(rule.check.type)) return r;
+  const where = rule.check.type === 'link' ? 'site' : rule.check.where || 'any';
+  const code = rule.check.type === 'lang' ? primaryLang(ctx.pageOf(where)?.lang) || ctx.textLang(where) : ctx.textLang(where);
+  if (!code || want.includes(code)) return r;
+  const alt = (ctx.ev.html?.hreflang || []).find((h) => want.includes(primaryLang(h.lang)) && h.href);
+  if (!alt) return r;
+  return { status: 'manual', evidence: `The audited version is in ${langName(code)}; a ${langName(primaryLang(alt.lang))} version exists at ${alt.href} (hreflang) and was not read. Check it there, or run: kagicyber audit ${alt.href}. Result on the audited version: ${r.evidence}` };
+}
+
+/**
  * Regulator guidance gives at most PARTIAL in the EU-wide checklists (a national module whose regulator enforces it
  * may still FAIL); good practice is never a failure, carries no weight and has no penalty.
  */
@@ -272,7 +297,7 @@ export function evaluateLaw(result, opts = {}) {
         continue;
       }
       const raw = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
-      const r = raw.status === 'na' ? raw : kindGate(rule, dateGate(rule, ctx, langGate(rule, ctx, raw, set.code)), set.code);
+      const r = raw.status === 'na' ? raw : kindGate(rule, dateGate(rule, ctx, altLangGate(rule, ctx, langGate(rule, ctx, raw, set.code), set.code)), set.code);
       const basis = KIND_LABEL[rule.kind] ? `${KIND_LABEL[rule.kind]}: ${rule.basis}` : rule.basis;
       const row = { id: rule.id, set: set.code, title: rule.title, weight: rule.kind === 'practice' ? 0 : rule.weight, status: r.status, evidence: r.evidence, basis, fix: rule.fix, verify: rule.verify, note: rule.note, kind: rule.kind };
       if (rule.source?.length) row.source = rule.source;

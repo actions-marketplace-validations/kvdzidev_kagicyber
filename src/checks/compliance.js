@@ -31,6 +31,22 @@ export const ADDRESS = rx(
     "(\\b[A-Z]{2}\\s\\d{5}(-\\d{4})?\\b)",
   ].join('|')
 );
+const ADDRESS_ALL = new RegExp(ADDRESS.source, ADDRESS.flags.includes('g') ? ADDRESS.flags : `${ADDRESS.flags}g`);
+
+/**
+ * The first address in the text. The pattern ignores case, so a street keyword followed by a lower-case word is
+ * English prose ("via pgvector. Redis 7", "street food 24"), not a street name, and is skipped.
+ */
+export function findAddress(text) {
+  for (const m of String(text || '').matchAll(ADDRESS_ALL)) {
+    const s = m[0];
+    if (m[1] && /^\S+\s+\p{Ll}/u.test(m[1]) && !/^(ul\.|ulica|al\.|aleja|os\.)\s/i.test(m[1])) continue;
+    // Postcodes need their capitals: "2000px wide" is not "1012 AB Amsterdam", "12345 users" is not "10115 Berlin".
+    if (/^\d{4}\s?\p{Ll}/u.test(s) || /^(\d{2}-\d{3}|\d{5})\s+\p{Ll}/u.test(s) || (!m[1] && /^\p{Ll}/u.test(s))) continue;
+    return m;
+  }
+  return null;
+}
 export const REG_ID = rx(
   '\\b(NIP|KRS|REGON|CEIDG|VAT(?:\\s?(?:ID|No\\.?|number|reg\\.?))?|USt-?Id(?:Nr)?|HRB|HRA|SIRE[NT]|RCS|P\\.?\\s?IVA|Partita IVA|CIF|NIF|NIPC|KvK|CVR|IČO|DIČ|UID|ABN|CNPJ|Company (?:No\\.?|number)|Registered (?:in|number)|Handelsregister|Firmenbuch|FN)\\b[\\s:#.]*[A-Z]{0,3}\\s?\\d[\\d\\s.-]{4,}'
 );
@@ -40,7 +56,8 @@ export const PRIVACY_GROUPS = [
   ['purposes', 'purpose|cel(u|ach|em|e)? przetwarzania|w celu|cele i podstawy|zweck|finalit|propósito|finalidad|\\bdoel|finalidade'],
   ['legal basis', 'legal basis|lawful basis|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
   ['retention', 'retention|retain|stored for|kept for|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação'],
-  ['data-subject rights', '(right|prawo) (of |to |do )?(access|dostępu)|auskunft|droit d.accès|derecho de acceso|diritto di accesso|recht op inzage|direito de acesso|right to erasure|prawo do usunięcia'],
+  // Rights are written many ways: "right of access", "Your rights: access, rectification, erasure", "rights of the data subject".
+  ['data-subject rights', '(right|prawo) (of |to |do )?(access|dostępu)|your rights|rights of (the )?data subjects?|data[- ]subject rights|rectification|right to (erasure|be forgotten|object|data portability)|data portability|przysługuje (Pani|Panu|Państwu|Ci) prawo|prawa osób|prawo do (sprostowania|usunięcia|przenoszenia|sprzeciwu|ograniczenia)|auskunft|ihre rechte|betroffenenrechte|recht auf (berichtigung|löschung)|droit d.accès|vos droits|droit de rectification|derecho de acceso|sus derechos|derechos arco|derecho de (rectificación|supresión)|diritto di accesso|i tuoi diritti|diritti dell.interessato|recht op inzage|uw rechten|direito de acesso|seus direitos|direitos do titular'],
   ['complaint to a supervisory authority', 'supervisory authority|\\bUODO\\b|PUODO|Urzęd(u|em) Ochrony Danych|skarg|aufsichtsbehörde|beschwerde|\\bCNIL\\b|réclamation|\\bAEPD\\b|reclamación|\\bGarante\\b|reclamo|Autoriteit Persoonsgegevens|\\bICO\\b|complaint'],
   ['recipients', 'recipient|odbiorc|podmiot(y|om) przetwarzaj|powierz|empfänger|auftragsverarbeit|destinataire|destinatario|ontvanger|destinatários|processor'],
 ];
@@ -148,10 +165,11 @@ export function detectSiteTypes(ev) {
   found('shop', true, /add[- ]to[- ](cart|basket|bag)|do koszyka|dodaj do koszyka|in den warenkorb|ajouter au panier|añadir al carrito|aggiungi al carrello|in winkelwagen/, `${text} ${linkTexts}`);
   const cart = hrefHit(/\/(cart|basket|koszyk|warenkorb|panier|carrito|carrello|winkelwagen)(\/|\?|#|$)/);
   if (cart) signals.shop.push({ strong: true, why: `cart link ${cart.replace(/^https?:\/\/[^/]+/, '')}` });
-  found('shop', true, /cdn\.shopify\.com|prestashop|magento|mage\/cookies|shoper\.pl|idosell|wc-ajax=add_to_cart|add_to_cart_button/, markup, 'shop platform in the page code');
+  // Platform code, not platform names: an agency writing about Magento or WooCommerce is not running a shop.
+  found('shop', true, /cdn\.shopify\.com|\bvar prestashop\s*=|mage\/cookies|\/static\/version\d+\/frontend\/|shoper\.pl\/|idosell\.com\/|wc-ajax=add_to_cart|add_to_cart_button/, markup, 'shop platform in the page code');
   found('shop', false, /"@type"\s*:\s*"product"[\s\S]{0,600}"offers"/, markup, 'Product schema with offers');
   found('shop', false, /\d+[.,]\d{2}\s?(zł|pln|€|eur|£|gbp|chf|kč|\$)|(€|£|\$)\s?\d+[.,]\d{2}/, text, 'prices');
-  found('shop', false, /woocommerce/, markup, 'WooCommerce');
+  found('shop', false, /\/wp-content\/plugins\/woocommerce\/|woocommerce_params/, markup, 'WooCommerce');
 
   // SaaS: a trial, plans/pricing or an app subdomain; a login alone (every shop has one) is only a weak hint.
   found('saas', true, /free trial|start (your |a )?(free )?trial|try (it )?(for )?free|bezpłatn\p{L}* (okres )?(próbn|test)|darmow\p{L}* (okres )?próbn|wypróbuj za darmo|kostenlos testen|essai gratuit|prueba gratuita|prova gratuita/u, `${text} ${linkTexts}`);
@@ -212,7 +230,7 @@ export function runComplianceChecks(ev, types, { tech = [] } = {}) {
       /[\w.+-]+\s?(\[at\]|\(at\)|\{at\}|\[małpa\]|\(małpa\))\s?[\w-]+\s?(\[dot\]|\(dot\)|\.)\s?[a-z]{2,}/i.test(allText) ||
       ev.html.links.some((l) => l.mailto || /\/cdn-cgi\/l\/email-protection/.test(l.href || '')) ||
       /"email"\s*:/.test(jsonLd);
-    const addr = allText.match(ADDRESS) || jsonLd.match(/"streetAddress"\s*:\s*"([^"]{4,})"/);
+    const addr = findAddress(allText) || jsonLd.match(/"streetAddress"\s*:\s*"([^"]{4,})"/);
     const id = allText.match(REG_ID);
     const imprint = pages.imprint || ev.linksByKind?.imprint?.[0];
     const found = [id && `registration/tax ID ("${truncate(id[0], 28)}")`, addr && `address ("${truncate(addr[0], 40)}")`, hasEmail && 'e-mail'].filter(Boolean);

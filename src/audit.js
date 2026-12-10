@@ -287,6 +287,8 @@ function slimEvidence(ev) {
       canonical: ev.html.canonical,
       headings: ev.html.headings.slice(0, 60),
       links: ev.html.links.slice(0, 400),
+      // Named buttons only (aria-label, title or id, or a consent-related class): the law checks look for consent controls.
+      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls)).slice(0, 100),
       scripts: ev.html.scripts.map((s) => ({ src: s.src, gated: s.gated, integrity: !!s.integrity })),
       iframes: ev.html.iframes,
       forms: ev.html.forms.map(({ innerHtml: _html, ...f }) => f),

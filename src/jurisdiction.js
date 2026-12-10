@@ -49,7 +49,8 @@ const PHONE = { 48: 'PL', 49: 'DE', 43: 'AT', 33: 'FR', 39: 'IT', 34: 'ES', 31: 
 const traditionalChinese = (tag) => /^zh-(hant|tw|hk|mo)\b/.test(tag);
 
 const COMPANY = [
-  [/\bsp\.\s?z\s?o\.?\s?o\.?|\bNIP[:\s]*\d{3}-?\d{3}-?\d{2}-?\d{2}|\bKRS[:\s]*\d{10}|\bREGON\b/i, 'PL', 3],
+  // "NIP: 123-456-78-90", "(NIP): 1234567890", "NIP PL1234567890".
+  [/\bsp\.\s?z\s?o\.?\s?o\.?|\bNIP\)?[:\s]*(PL)?\s?\d{3}[- ]?\d{3}[- ]?\d{2}[- ]?\d{2}\b|\bKRS[:\s]*\d{10}|\bREGON\b/i, 'PL', 3],
   [/\bGmbH\b|\bUSt-?IdNr|\bHRB\s?\d+|Amtsgericht/i, 'DE', 3],
   [/\bSIRET\b|\bSIREN\b|\bRCS\s+[A-Z][a-z]+|\bSARL\b|\bSAS\b au capital/i, 'FR', 3],
   [/\bP\.?\s?IVA\b|Partita IVA|\bS\.r\.l\.|\bS\.p\.A\./i, 'IT', 3],
@@ -112,21 +113,30 @@ export function detectJurisdictions(ev) {
     const code = PHONE[m[1]] || PHONE[m[1].slice(0, 2)];
     if (code && !(signals[code] || []).some((s) => s.startsWith('phone'))) add(code, 1, `phone prefix +${m[1]}`);
   }
-  const legalText = `${text} ${ev.pages.map((p) => (p.text || '').slice(0, 20000)).join(' ')}`;
+  // Long privacy policies often put the operator's details (NIP, address) at the end, so read the whole page.
+  const legalText = `${text} ${ev.pages.map((p) => (p.text || '').slice(0, 150000)).join(' ')}`;
   for (const [re, code, pts] of COMPANY) if (re.test(legalText)) add(code, pts, `company identifier "${legalText.match(re)[0].trim().slice(0, 30)}"`);
+  // A Polish postal address: "81-356 Gdynia", "00-001 Warszawa" (the NN-NNN format is used only in Poland).
+  const plPost = legalText.match(/(?<![\d-])\d{2}-\d{3}\s+(?=[A-ZĆŁŚŹŻ])[\p{Lu}][\p{Ll}]+/u);
+  if (plPost) add('PL', 2, `postal address "${plPost[0]}"`);
   if (/€|\bEUR\b/.test(text) && !Object.keys(score).some((c) => COUNTRIES[c]?.[2])) add('EU', 1, 'prices in EUR');
 
-  const list = Object.entries(score)
+  const all = Object.entries(score)
     .filter(([code]) => code !== 'EU')
     .sort((a, b) => b[1] - a[1])
     .map(([code, pts]) => {
       const info = countryInfo(code);
       return { ...info, points: pts, confidence: pts >= 5 ? 'high' : pts >= 3 ? 'medium' : 'low', signals: signals[code] };
-    })
-    .filter((j, i) => j.confidence !== 'low' || i < 3);
+    });
+  // Weak signals (an en-US tag, hreflang to other markets) are audience hints. Next to a medium or high country they
+  // are not shown as jurisdictions; they stay in `hints` for the JSON output.
+  const strong = all.filter((j) => j.confidence !== 'low');
+  const list = strong.length ? strong : all.slice(0, 3);
+  const hints = all.filter((j) => !list.includes(j)).slice(0, 5);
   const eu = list.some((j) => j.eu) || score.EU > 0;
   return {
     list,
+    hints,
     eu,
     global: list.length === 0,
     note: list.length === 0 ? 'No clear country signals: audited against the global baseline (EU/GDPR level).' : null,

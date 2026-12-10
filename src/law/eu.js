@@ -135,7 +135,7 @@ export const EU = [
     'State how long each category of data is kept, or the criteria used.', unverified(S.gdpr)),
   R('EU-A2d', 'Privacy notice: data-subject rights and complaint', 3, 'GDPR art. 13(2)(b)-(d); (c) only for processing based on consent',
     count({ where: 'privacy', min: 3, groups: [
-      ['right of access', '(right|prawo) (of |to |do )?(access|dostępu)|auskunft|droit d\'accès|derecho de acceso|diritto di accesso|recht op inzage|direito de acesso'],
+      ['right of access', '(right|prawo) (of |to |do )?(access|dostępu)|rights\\W{1,3}(include )?access|access to (your|the) (personal )?data|auskunft|droit d\'accès|derecho de acceso|diritto di accesso|recht op inzage|direito de acesso'],
       ['erasure / portability / objection', 'erasure|be forgotten|portability|\\bobject|usunięci|przenoszeni|sprzeciw|löschung|übertragbarkeit|widerspruch|effacement|portabilité|opposition|supresión|portabilidad|oposición|cancellazione|portabilità|opposizione'],
       ['withdraw consent', 'withdraw (your )?consent|cofnię|wycofa|widerruf|retirer (votre )?consentement|retirar (el|su) consentimiento|revoca|intrekken'],
       ['complaint to supervisory authority', 'supervisory authority|complaint|\\bUODO\\b|Urzęd(u|em) Ochrony Danych|skarg|aufsichtsbehörde|beschwerde|\\bCNIL\\b|réclamation|\\bAEPD\\b|reclamación|\\bGarante\\b|reclamo|Autoriteit Persoonsgegevens|\\bICO\\b'],
