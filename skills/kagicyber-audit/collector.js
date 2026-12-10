@@ -3,7 +3,7 @@
 // the CLI would also make, plus public DNS over HTTPS. Secrets are masked. Returns one JSON string.
 (async () => {
   const D = {
-  v: "1.1.1",
+  v: "1.1.2",
   secrets: [
     ["AWS access key ID", "high", /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, ["akia","asia"]],
     ["Azure storage connection string", "critical", /DefaultEndpointsProtocol=https?;AccountName=[^;\s]+;AccountKey=[A-Za-z0-9+/=]{80,}/g, ["accountkey="]],

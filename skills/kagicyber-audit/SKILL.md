@@ -37,7 +37,7 @@ Check that the shell can reach the site: `curl -sS -o /dev/null -w "%{http_code}
 
 1. **Bundled with this plugin (Claude Code).** The plugin ships the CLI two folders above this skill's base directory: `node "<skill base directory>/../../bin/kagicyber.js"`. Use it when that file exists. Nothing is downloaded.
 2. **npm**, only after `npm view kagicyber repository.url` shows github.com/kvdzidev/kagicyber: `npx --yes kagicyber@1`.
-3. **A tagged GitHub release**: `npx --yes github:kvdzidev/kagicyber#v1.1.1`. Never run an untagged branch.
+3. **A tagged GitHub release**: `npx --yes github:kvdzidev/kagicyber#v1.1.2`. Never run an untagged branch.
 
 If none of these works, take the browser path below.
 

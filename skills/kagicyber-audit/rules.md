@@ -1,4 +1,4 @@
-# KagiCyber rule base 2026.12.1 (generated, do not edit)
+# KagiCyber rule base 2026.12.2 (generated, do not edit)
 
 Same IDs, weights and legal bases as the CLI. Weight in brackets. Apply the EU checklist to EU-facing sites, each national module for every detected jurisdiction (high or medium confidence) and each site-type checklist that fits. Rules that fold into a core check are not separate rows. Max penalty per row: the national line below, otherwise the area table in SKILL.md.
 

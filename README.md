@@ -19,7 +19,7 @@ npx kagicyber audit your-site.com
 
 </div>
 
-> **New in 1.1.1:** every legal rule and penalty was checked against primary sources, and each row now says whether it rests on the law, regulator guidance or good practice. Pages in languages the keywords do not cover, rules not yet in force and duties that depend on facts the tool cannot see are MANUAL instead of FAIL. Version 1.1.0 stopped flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
+> **New in 1.1.2:** fewer false positives on multilingual sites: rights written as a list, consent buttons named only by aria-label, platforms detected from their code rather than page text, weak jurisdiction signals hidden next to a clear country, and national rows pointing at the hreflang version in the right language. **In 1.1.1:** every legal rule and penalty was checked against primary sources, and each row now says whether it rests on the law, regulator guidance or good practice. Pages in languages the keywords do not cover, rules not yet in force and duties that depend on facts the tool cannot see are MANUAL instead of FAIL. Version 1.1.0 stopped flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** KagiCyber is a deterministic checklist with a legal basis on every row, not a lawyer, and it is not 100% accurate. It produces indicators from public evidence: a PASS means the signal it looks for was found, not that a site is lawful. Each row says whether it rests on the law itself, on regulator guidance or on good practice. When the tool cannot judge (a page in a language its keywords do not cover, a duty that depends on facts it cannot see, a rule not yet in force) it reports MANUAL instead of FAIL. The rule texts and penalty amounts were checked against primary sources on 7 December 2026; rows marked "(verify)" still need confirmation. Maximum penalties are statutory ceilings, not predictions. Confirm anything material with a lawyer.
 
@@ -49,7 +49,7 @@ Requires Node.js 20 or newer (Node.js 22 LTS recommended).
 npx kagicyber audit example.com
 
 # From a tagged GitHub release, without the npm registry
-npx github:kvdzidev/kagicyber#v1.1.1 audit example.com
+npx github:kvdzidev/kagicyber#v1.1.2 audit example.com
 
 # From a clone
 git clone https://github.com/kvdzidev/kagicyber.git && cd kagicyber

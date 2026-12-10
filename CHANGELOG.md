@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
+## [1.1.2] - 2026-12-10
+
+Fixes for false positives reported from a real audit (a Polish operator on a multilingual Astro site). Rules version 2026.12.2.
+
+### Fixed
+- C-04 and EU-A2d recognise rights written as a list ("Your rights: access, rectification, erasure...") and the usual headings in eight languages ("Ihre Rechte", "vos droits", "przysługuje Pani/Panu prawo").
+- EU-A3e accepts a persistent consent button named only by `aria-label` or `title`, or with an id such as `cc-reopen`; the banner's own "Manage settings" button does not count.
+- WooCommerce, PrestaShop, Magento and EmailJS are detected from their code (plugin paths, script variables), not from their names in the page text: an agency writing about WooCommerce is not running it. The same applies to the shop site-type signals.
+- The operator's tax ID and postal address are read from the whole privacy policy, not only its first 20,000 characters; "(NIP): 1234567890" and a Polish postal code with a town ("81-356 Gdynia") count as Polish signals.
+- Weak jurisdiction signals are hints: next to a medium or high country they are not listed (JSON `jurisdictions.hints`), and on a tie of weak signals (an en-US tag next to hreflang pl and de) no country's law is guessed.
+- When the audited version is in another language and hreflang names a version in the module's language (the homepage redirected to /en/, a /pl/ version exists), national rows that would fail are MANUAL and point at that version.
+- Addresses: English prose ("via pgvector. Redis 7") and CSS sizes ("2000px wide") are no longer taken for street names or postcodes.
+- HTML entities such as `&middot;`, `&ndash;` and `&copy;` are decoded in page text.
+
 ## [1.1.1] - 2026-12-08
 
 A review of every legal rule and penalty against primary sources, and fewer false FAILs. Rules version 2026.12.1. KagiCyber remains a deterministic checklist, not legal advice: when it cannot judge, it says MANUAL.

@@ -1,6 +1,6 @@
 {
   "name": "kagicyber",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Passive website audit: compliance (EU baseline plus 58 jurisdictions, maximum penalty on every row), leaked API keys and secrets, security hygiene and SEO/GEO. Zero dependencies, SARIF, JUnit and HTML output, Claude skill included.",
   "type": "module",
   "bin": {
