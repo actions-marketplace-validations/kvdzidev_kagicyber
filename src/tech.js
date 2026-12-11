@@ -6,9 +6,10 @@
 const SIGS = [
   // CMS and site builders
   { name: 'WordPress', cat: 'CMS', html: /\/wp-(content|includes)\//i, meta: /WordPress\s*([\d.]+)?/i },
-  { name: 'WooCommerce', cat: 'E-commerce', html: /woocommerce/i },
+  // Technical markers only: a blog post or a service page about WooCommerce or PrestaShop is not the platform.
+  { name: 'WooCommerce', cat: 'E-commerce', html: /\/wp-content\/plugins\/woocommerce\/|\bwc-ajax=|woocommerce_params|wc_add_to_cart_params|<body[^>]*class="[^"]*\bwoocommerce(-page|-js|-no-js)?\b/i, meta: /WooCommerce/i },
   { name: 'Shopify', cat: 'E-commerce', html: /cdn\.shopify\.com|Shopify\.theme/i, header: { 'x-shopify-stage': /./ } },
-  { name: 'PrestaShop', cat: 'E-commerce', html: /prestashop/i, meta: /PrestaShop/i },
+  { name: 'PrestaShop', cat: 'E-commerce', html: /\bvar prestashop\s*=|\/modules\/ps_\w+\/|\/themes\/[\w-]+\/assets\/js\/theme\.js/i, meta: /PrestaShop/i },
   { name: 'Magento', cat: 'E-commerce', html: /Mage\.Cookies|\/static\/version\d+\/frontend\//i },
   { name: 'Wix', cat: 'Site builder', html: /static\.wixstatic\.com|wix-code/i, header: { 'x-wix-request-id': /./ } },
   { name: 'Squarespace', cat: 'Site builder', html: /static1\.squarespace\.com/i },
@@ -56,7 +57,7 @@ const SIGS = [
   { name: 'Web3Forms', cat: 'Form backend', bundle: /api\.web3forms\.com/, html: /api\.web3forms\.com/ },
   { name: 'Formspree', cat: 'Form backend', bundle: /formspree\.io/, html: /formspree\.io/ },
   { name: 'FormSubmit', cat: 'Form backend', bundle: /formsubmit\.co/, html: /formsubmit\.co/ },
-  { name: 'EmailJS', cat: 'Form backend', bundle: /api\.emailjs\.com/, html: /emailjs/ },
+  { name: 'EmailJS', cat: 'Form backend', bundle: /api\.emailjs\.com/, html: /api\.emailjs\.com|@emailjs\/browser|emailjs\.init\(/ },
   { name: 'Intercom', cat: 'Chat', html: /widget\.intercom\.io|intercomSettings/, bundle: /widget\.intercom\.io/ },
   { name: 'Crisp', cat: 'Chat', html: /client\.crisp\.chat/, bundle: /client\.crisp\.chat/ },
   { name: 'Tidio', cat: 'Chat', html: /code\.tidio\.co/, bundle: /code\.tidio\.co/ },

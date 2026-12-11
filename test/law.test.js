@@ -8,6 +8,7 @@ import { COVERED_BY_CORE, rx } from '../src/law/evaluate.js';
 import { renderHtml } from '../src/report/html.js';
 import { renderMarkdown } from '../src/report/markdown.js';
 import { FAKE } from './helpers/fake-secrets.js';
+import { FORMS } from '../src/law/entity.js';
 
 let srv;
 let r;
@@ -45,7 +46,11 @@ test('company forms, IDs and triggers do not match ordinary words', () => {
   assert.equal(matches('EU-A1e', 'VAT ID: DE123456789'), true);
   assert.equal(matches('DE-02', 'Paket bis 5 kg, versandkostenfrei', 'trigger'), false);
   assert.equal(matches('DE-02', 'Beispiel GmbH & Co. KG', 'trigger'), true);
-  assert.equal(matches('PL-05', 'Shipping to the U.S.A. and Canada', 'trigger'), false);
+  // PL-05 applies to the operator's own S.A./sp. z o.o.: "U.S.A." is not a company form.
+  const sa = FORMS.find((f) => f.name === 'S.A.').re;
+  assert.equal(sa.test('Shipping to the U.S.A. and Canada'), false);
+  assert.equal(sa.test('Przykład S.A., KRS 0000123456'), true);
+  assert.equal(sa.test('Prosta spółka akcyjna Przykład'), false, 'a P.S.A. has no share capital to state');
   assert.equal(matches('PL-04', 'numer KRS: w trakcie rejestracji'), false);
   assert.equal(matches('PL-04', 'KRS 0000123456, Sąd Rejonowy'), true);
 });
@@ -69,7 +74,11 @@ test('country rules evaluate against the evidence', () => {
   assert.equal(rule(r, 'PL-01').status, 'pass');
   assert.equal(rule(r, 'PL-04').status, 'fail');
   assert.equal(rule(r, 'EU-A1a').status, 'pass');
-  for (const x of r.compliance.sets.flatMap((s) => s.results)) assert.ok(x.maxPenalty, `${x.id} has no max penalty`);
+  // Good practice is not a legal duty and has no penalty; every legal row names its maximum.
+  for (const x of r.compliance.sets.flatMap((s) => s.results)) {
+    if (x.kind === 'practice') assert.equal(x.maxPenalty, null, `${x.id} is good practice and must not show a penalty`);
+    else assert.ok(x.maxPenalty, `${x.id} has no max penalty`);
+  }
   assert.ok(r.scores.compliance !== r.scores.complianceCore, 'overall score includes the extra rule sets');
 });
 

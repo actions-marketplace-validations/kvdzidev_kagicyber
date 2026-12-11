@@ -26,8 +26,11 @@ test('detects Poland and uses Polish penalties', () => {
   assert.match(check('C-02').maxPenalty, /UODO/);
 });
 
-test('every compliance row carries a maximum penalty', () => {
-  for (const c of r.compliance.checks) assert.ok(c.maxPenalty, `${c.id} has no penalty`);
+test('every compliance row carries a maximum penalty, except good-practice rows', () => {
+  for (const c of r.compliance.checks) {
+    if (c.weight === 0) assert.equal(c.maxPenalty, null, `${c.id} is good practice and must not show a penalty`);
+    else assert.ok(c.maxPenalty, `${c.id} has no penalty`);
+  }
 });
 
 test('operator identity found across homepage and contact page', () => {

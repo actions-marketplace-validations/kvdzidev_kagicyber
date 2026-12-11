@@ -29,6 +29,14 @@ export function spawnNpm(args, opts = {}) {
 
 export const uniq = (arr) => [...new Set(arr)];
 
+/** "shop (cart link /koszyk, "do koszyka"), saas (...)": the site types with the evidence that chose them. */
+export function siteTypeText(r) {
+  return (r.siteTypes || []).map((t) => {
+    const why = r.siteTypeSignals?.[t];
+    return why?.length ? `${t} (${why.slice(0, 2).join(', ')})` : t;
+  }).join(', ');
+}
+
 export function truncate(s, n = 160) {
   if (s == null) return '';
   s = stripControl(s);
@@ -65,17 +73,20 @@ export function safeUrl(u, base) {
   }
 }
 
-/** Decode the most common HTML entities (enough for link text and page text). */
+const NAMED = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", middot: '·', bull: '•', ndash: '-', mdash: '-', hellip: '...',
+  copy: '©', reg: '®', trade: '™', sect: '§', para: '¶', deg: '°', euro: '€', pound: '£', yen: '¥', times: '×',
+  laquo: '«', raquo: '»', lsquo: "'", rsquo: "'", sbquo: "'", ldquo: '"', rdquo: '"', bdquo: '"', shy: '', zwnj: '', zwj: '',
+};
+
+/** Decode HTML entities in one pass (enough for link text and page text); "&amp;middot;" stays "&middot;". */
 export function decodeEntities(s) {
-  return stripControl(s
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d{1,8});/g, (_, d) => codePoint(Number(d)))
-    .replace(/&#x([0-9a-f]{1,8});/gi, (_, h) => codePoint(parseInt(h, 16))));
+  return stripControl(s.replace(/&(?:#(\d{1,8})|#x([0-9a-f]{1,8})|([a-z]{2,8}));/gi, (m, d, h, name) => {
+    if (d) return codePoint(Number(d));
+    if (h) return codePoint(parseInt(h, 16));
+    const v = NAMED[name.toLowerCase()];
+    return v === undefined ? m : v;
+  }));
 }
 
 /** A character reference to text; invalid code points (which make String.fromCodePoint throw) become U+FFFD. */

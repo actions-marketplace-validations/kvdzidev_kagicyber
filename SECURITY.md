@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability in KagiCyber
 
-Please report vulnerabilities privately, through GitHub's [private vulnerability reporting](https://github.com/kvdzidev/kagicyber/security/advisories/new) or by e-mail to **security@kagicyber.com**. Do not open a public issue. We aim to reply within 3 working days and to agree on a disclosure date with you.
+Please report vulnerabilities privately, through GitHub's [private vulnerability reporting](https://github.com/kvdzidev/kagicyber/security/advisories/new) or by e-mail to **contact@kagicyber.com**. Do not open a public issue. We aim to reply within 3 working days and to agree on a disclosure date with you.
 
 Useful details: the KagiCyber version (`kagicyber --version`), the command you ran, and a minimal page, repository or file that reproduces the problem.
 

@@ -1,4 +1,5 @@
 import { countryInfo } from '../jurisdiction.js';
+import { siteTypeText } from '../util.js';
 
 const SEV_ORDER = ['critical', 'high', 'medium', 'low'];
 const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -46,7 +47,7 @@ export function renderFixPrompt(r) {
   p('## Context');
   p();
   p(`- Site: ${r.target.finalUrl}`);
-  p(`- Site type: ${r.siteTypes.join(', ')}`);
+  p(`- Site type: ${siteTypeText(r)}`);
   if (r.stack) p(`- Detected stack: ${r.stack}`);
   p(`- Site language: ${lang}`);
   p(`- Jurisdictions: ${r.jurisdictions.list.map((j) => j.name).join(', ') || 'none detected'}${r.jurisdictions.eu ? ', European Union' : ''}`);

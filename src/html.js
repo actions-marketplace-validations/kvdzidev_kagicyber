@@ -134,6 +134,7 @@ export function parseHtml(html, baseUrl) {
     metas: {},
     hreflang: [],
     links: [],
+    buttons: [],
     scripts: [],
     inlineScripts: [],
     styles: [],
@@ -225,6 +226,13 @@ export function parseHtml(html, baseUrl) {
     }
     const text = htmlToText(m.inner) || a['aria-label'] || a.title || '';
     out.links.push({ href, text });
+  }
+
+  // Buttons, for controls such as an icon-only "cookie settings" button that has only an aria-label.
+  for (const m of elements(html, ['button'], 20000)) {
+    if (out.buttons.length >= 300) break;
+    const a = parseAttrs(m.attrs);
+    out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200) });
   }
 
   for (const m of elements(html, ['form'], 200000)) {

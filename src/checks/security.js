@@ -1,6 +1,7 @@
 import { scanText } from './secrets.js';
 import { LIB_BANNERS, COMPROMISED_HOSTS, FORM_PROCESSORS, CAPTCHA_MARKERS } from '../knowledge.js';
 import { truncate, safeUrl, uniq } from '../util.js';
+import { CHAIN_ERRORS } from '../tls.js';
 
 export const DOMAINS = {
   T: 'Transport & TLS',
@@ -105,11 +106,22 @@ function transport(ev) {
     if (t.daysLeft != null && t.daysLeft < 0) {
       out.push(finding('T', 'high', 'TLS certificate has expired', { evidence: `Expired on ${t.validTo}.`, fix: 'Renew the certificate and automate renewal.', cwe: 'CWE-298', owasp: OWASP.crypto }));
     } else if (!t.authorized) {
-      out.push(finding('T', 'high', 'TLS certificate is not trusted', {
-        evidence: `${t.authorizationError} (subject ${t.subject}, issuer ${t.issuer})`,
-        fix: 'Serve a certificate from a public CA with the full intermediate chain and a matching hostname.',
-        cwe: 'CWE-295', owasp: OWASP.crypto,
-      }));
+      const tlsHost = safeUrl(ev.home.finalUrl)?.hostname;
+      const repair = (ev.tlsRepairs || []).find((x) => x.host === tlsHost);
+      if (CHAIN_ERRORS.has(t.authorizationError) && repair?.mode === 'chain') {
+        // Browsers hide this (they fetch the intermediate themselves); every other client fails.
+        out.push(finding('T', 'medium', 'Server does not send its intermediate certificate', {
+          evidence: `${t.authorizationError}: ${tlsHost} sends only its own certificate (issuer ${t.issuer}). Browsers download the missing intermediate themselves, so the site looks fine there, but Node.js, curl, Python, many mobile apps, payment webhooks and crawlers refuse to connect. With the intermediate from ${repair.intermediates.map((i) => i.url).join(', ')} the chain verifies.`,
+          fix: `Install the full certificate chain in the server or hosting panel: your certificate followed by the intermediate (often called fullchain.pem or "CA bundle"). Then check with \`openssl s_client -connect ${tlsHost}:443 -servername ${tlsHost}\` (it should list at least two certificates) or SSL Labs.`,
+          cwe: 'CWE-295', owasp: OWASP.crypto, effort: 'S', key: 'tls-chain',
+        }));
+      } else {
+        out.push(finding('T', 'high', 'TLS certificate is not trusted', {
+          evidence: `${t.authorizationError} (subject ${t.subject}, issuer ${t.issuer})${repair?.reason ? `; ${repair.reason}` : ''}. Browsers show visitors a security warning instead of the site.`,
+          fix: 'Serve a certificate from a public CA with the full intermediate chain and a matching hostname.',
+          cwe: 'CWE-295', owasp: OWASP.crypto,
+        }));
+      }
     } else if (t.daysLeft != null && t.daysLeft < 14) {
       out.push(finding('T', 'medium', `TLS certificate expires in ${t.daysLeft} days`, { evidence: `Valid until ${t.validTo} (${t.issuer}).`, fix: 'Renew now and check that auto-renewal works.', cwe: 'CWE-298' }));
     } else if (t.daysLeft != null && t.daysLeft < 30) {

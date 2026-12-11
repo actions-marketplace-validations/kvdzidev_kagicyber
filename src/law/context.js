@@ -1,28 +1,21 @@
 import { safeUrl, sameSite } from '../util.js';
+import { detectEntity } from './entity.js';
+import { siteLanguage, pageLang } from './lang.js';
 
-const STOPWORDS = {
-  pl: [' i ', ' w ', ' się ', ' oraz ', ' nie ', ' jest ', ' na ', ' z ', ' do ', ' danych '],
-  de: [' und ', ' der ', ' die ', ' das ', ' nicht ', ' ist ', ' mit ', ' für ', ' von ', ' werden '],
-  fr: [' et ', ' les ', ' des ', ' est ', ' pour ', ' vous ', ' une ', ' dans ', ' sur ', ' nous '],
-  es: [' y ', ' los ', ' las ', ' para ', ' por ', ' una ', ' con ', ' sus ', ' datos ', ' usted '],
-  it: [' e ', ' il ', ' della ', ' per ', ' che ', ' una ', ' sono ', ' dei ', ' con ', ' dati '],
-  nl: [' en ', ' de ', ' het ', ' van ', ' een ', ' voor ', ' met ', ' zijn ', ' wij ', ' uw '],
-  pt: [' e ', ' os ', ' das ', ' para ', ' com ', ' uma ', ' dos ', ' não ', ' seus ', ' você '],
-  en: [' the ', ' and ', ' of ', ' to ', ' you ', ' is ', ' for ', ' with ', ' your ', ' we '],
+/** The site says the right of withdrawal does not apply (to some or all products). */
+const WITHDRAWAL_EXCLUDED = /prawo (do )?odstąpienia (od umowy )?nie przysługuje|nie przysługuje (ci |państwu |panu |pani |konsumentowi |kupującemu |klientowi )?prawo (do )?odstąpienia|brak (jest )?(możliwości|prawa) (do )?odstąpienia|wyłączon\p{L}* (jest )?prawo (do )?odstąpienia|nie podlega(ją)? (zwrotowi|zwrotom|wymianie)|(right of withdrawal|right to withdraw|right to cancel)[^.]{0,40}(does not apply|is excluded|not available)|no right (of|to) (withdraw|cancel)|kein widerrufsrecht|widerrufsrecht besteht nicht|pas de droit de rétractation|droit de rétractation ne s'applique pas/iu;
+/** The products are made to the customer's specification (CRD art. 16(c), art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta). */
+const PERSONALISED = /spersonalizowan\p{L}*|personalizowan\p{L}*|personalizacj\p{L}*|na (indywidualne )?zamówienie|wykonan\p{L}* według (twojego |państwa )?(projektu|specyfikacji)|z (twoim|własnym) (imieniem|napisem|zdjęciem|grawerem)|grawerowan\p{L}*|z grawerem|personali[sz]ed|personali[sz]ation|custom[- ]made|made[- ]to[- ]order|made to measure|engraved|personalisiert|maßanfertigung|personnalisé/iu;
+const GRANTS_PERIOD = /\b14 (dni|days|tage|jours|días|giorni|dagen|dias)\b|czternastu dni/iu;
+const GRANTS_RIGHT = /odstąpi|odstapi|withdraw|widerruf|rétractation|desistimiento|recesso|herroeping/iu;
+
+const snippetOf = (text, re) => {
+  const m = text.match(re);
+  if (!m) return null;
+  return text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 60).replace(/\s+/g, ' ').trim();
 };
 
-/** Guess the language of a text from stop-word frequency (good enough for legal pages). */
-export function detectLang(text) {
-  if (!text || text.length < 200) return null;
-  const t = ` ${text.slice(0, 20000).toLowerCase().replace(/\s+/g, ' ')} `;
-  let best = null;
-  let bestScore = 0;
-  for (const [lang, words] of Object.entries(STOPWORDS)) {
-    const score = words.reduce((s, w) => s + (t.split(w).length - 1), 0);
-    if (score > bestScore) [best, bestScore] = [lang, score];
-  }
-  return bestScore >= 8 ? best : null;
-}
+export { detectLang } from './lang.js';
 
 /** Build the evaluation context from an audit result (with evidence). */
 export function buildContext(result) {
@@ -46,7 +39,21 @@ export function buildContext(result) {
   });
   const pageAt = (href) => allPages.find((p) => p.url === href && !p.sameAs) || null;
   const checks = Object.fromEntries((result.compliance?.checks || []).map((c) => [c.key, c]));
-  const siteLang = (ev.html?.lang || '').slice(0, 2).toLowerCase() || detectLang(home);
+  const siteLang = siteLanguage(ev);
+  // Language of the text each rule reads: a legal page by its own lang attribute or text, the rest by the site language.
+  const textLang = (where) => {
+    if (['privacy', 'terms', 'imprint', 'cookies'].includes(where)) {
+      const p = pages.find((x) => x.kind === where);
+      return (p && pageLang(p, texts[where])) || siteLang;
+    }
+    return siteLang;
+  };
+  // Withdrawal: personalised products are read from the homepage only, because the standard list of exceptions in
+  // terms ("goods made to the consumer's specifications") appears in almost every shop's terms.
+  const excluded = snippetOf(texts.any, WITHDRAWAL_EXCLUDED);
+  const personalised = snippetOf(home, PERSONALISED);
+  const grants = GRANTS_PERIOD.test(texts.any) && GRANTS_RIGHT.test(texts.any);
+  const withdrawal = { excluded, personalised, grants, allExcluded: !!excluded && (!grants || !!personalised) };
   return {
     result,
     ev,
@@ -57,12 +64,17 @@ export function buildContext(result) {
     siteLinks,
     checks,
     siteLang,
+    textLang,
+    // Dated rules are judged at the time of the audit, so re-reading a stored result gives the same answer.
+    now: new Date(result.evaluatedAt || result.startedAt || Date.now()),
     siteTypes: result.siteTypes || ['company'],
     inventory: result.inventory || {},
     browser: result.browser || ev.browser || null,
     findings: result.security?.findings || [],
     jurisdictions: result.jurisdictions || { list: [], eu: false, global: true },
     triggerText: `${texts.any} ${links.map((l) => `${l.text} ${l.href}`).join(' ')}`,
+    entity: detectEntity(`${texts.imprint} ${home} ${legal}`, { host: siteHost }),
+    withdrawal,
   };
 }
 

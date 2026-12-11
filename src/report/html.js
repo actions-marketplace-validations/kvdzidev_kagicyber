@@ -1,5 +1,6 @@
 import { renderFixPrompt } from './prompt.js';
 import { pct } from '../score.js';
+import { siteTypeText } from '../util.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const scoreCls = (n) => (n == null ? 'na' : n >= 85 ? 'pass' : n >= 70 ? 'partial' : n >= 50 ? 'high' : 'fail');
 const STATUS = { pass: ['pass', 'PASS'], partial: ['partial', 'PARTIAL'], fail: ['fail', 'FAIL'], manual: ['manual', 'MANUAL'], na: ['na', 'N/A'] };
@@ -76,7 +77,7 @@ ${CSS}</head><body><div class="wrap">
 <header>
  <h1>${esc(brand)} audit of ${esc(r.target.host)}</h1>
  <p class="mut meta">${esc(r.target.finalUrl || r.target.host)}, scanned ${esc(date)} with KagiCyber ${esc(r.tool.version)} (rules ${esc(r.tool.rules)}).<br>
- Jurisdiction: ${esc(jur || 'not detected')}. Site type: ${esc(r.siteTypes.join(', '))}.${r.stack ? ` Stack: ${esc(r.stack)}.` : ''}</p>
+ Jurisdiction: ${esc(jur || 'not detected')}. Site type: ${esc(siteTypeText(r))}.${r.stack ? ` Stack: ${esc(r.stack)}.` : ''}</p>
 </header>
 <table class="sum">
 ${row('Overall risk', r.scores.risk.toUpperCase(), '', RISKCLS[r.scores.risk])}

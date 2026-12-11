@@ -2,7 +2,7 @@ import { Fetcher } from './http.js';
 import { collect, normalizeTarget } from './collect.js';
 import { browserConsentTest } from './browser.js';
 import { runSecurityChecks, assignIds } from './checks/security.js';
-import { runComplianceChecks, siteTypes, bundleStrings } from './checks/compliance.js';
+import { runComplianceChecks, detectSiteTypes, bundleStrings } from './checks/compliance.js';
 import { runSeoChecks } from './checks/seo.js';
 import { detectJurisdictions } from './jurisdiction.js';
 import { detectTech, stackSummary } from './tech.js';
@@ -72,8 +72,19 @@ export async function audit(target, opts = {}) {
 
   onStep('Scoring');
   const tech = detectTech(ev);
-  const types = siteTypes(ev);
-  if (opts.siteTypes?.length) for (const t of opts.siteTypes) if (!types.includes(t)) types.push(t);
+  const detected = detectSiteTypes(ev);
+  const types = [...detected.types];
+  const typeSignals = { ...detected.signals };
+  if (opts.siteTypes?.length) {
+    for (const t of opts.siteTypes) {
+      if (!types.includes(t)) types.push(t);
+      typeSignals[t] = [...(typeSignals[t] || []), 'set with --type'];
+    }
+    if (types.length > 1 && types.includes('company')) {
+      types.splice(types.indexOf('company'), 1);
+      delete typeSignals.company;
+    }
+  }
   const jurisdictions = detectJurisdictions(ev);
   const pj = penaltyJurisdiction(jurisdictions, opts.country);
   const findings = assignIds([...runSecurityChecks(ev), ...extra]);
@@ -81,7 +92,8 @@ export async function audit(target, opts = {}) {
   const seo = runSeoChecks(ev, { tech });
   const host = ev.host;
   for (const c of checks) {
-    c.maxPenalty = maxPenalty(c.key, pj);
+    // Weight 0 marks a good-practice row (e.g. accessibility on a site outside the EAA): no legal penalty.
+    c.maxPenalty = c.weight === 0 ? null : maxPenalty(c.key, pj);
     c.fingerprint = fingerprint('C', c.key, host);
   }
   for (const c of seo) c.fingerprint = fingerprint('SEO', c.key, host);
@@ -96,6 +108,7 @@ export async function audit(target, opts = {}) {
     profile: fetcher.profile,
     repo: opts.repo || null,
     siteTypes: types,
+    siteTypeSignals: typeSignals,
     tech,
     stack: stackSummary(tech),
     jurisdictions,
@@ -212,7 +225,8 @@ const PILLAR = { compliance: 'Compliance', security: 'Security', seo: 'SEO/GEO' 
 function buildFixFirst(findings, checks, seo) {
   const items = [
     ...findings.filter((f) => ['critical', 'high', 'medium'].includes(f.severity)).map((f) => ({ pillar: PILLAR.security, id: f.id, rank: { critical: 0, high: 1, medium: 3 }[f.severity], level: f.severity.toUpperCase(), title: f.title, why: f.evidence, fix: f.fix, effort: f.effort })),
-    ...checks.filter((c) => c.status === 'fail' || c.status === 'partial').map((c) => ({ pillar: PILLAR.compliance, id: c.id, rank: (c.status === 'fail' ? 1 : 2.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix, penalty: c.maxPenalty })),
+    // Good-practice rows (weight 0) are recommendations, not legal gaps: they never make the priority list.
+    ...checks.filter((c) => (c.status === 'fail' || c.status === 'partial') && c.weight > 0).map((c) => ({ pillar: PILLAR.compliance, id: c.id, rank: (c.status === 'fail' ? 1 : 2.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix, penalty: c.maxPenalty })),
     ...seo.filter((c) => c.status === 'fail' || (c.status === 'partial' && c.weight >= 2)).map((c) => ({ pillar: PILLAR.seo, id: c.id, rank: (c.status === 'fail' ? 2 : 3.5) + (3 - c.weight), level: c.status.toUpperCase(), title: c.title, why: c.evidence, fix: c.fix })),
   ];
   return items.sort((a, b) => a.rank - b.rank || sevRank(a.level.toLowerCase()) - sevRank(b.level.toLowerCase())).slice(0, 10);
@@ -273,6 +287,8 @@ function slimEvidence(ev) {
       canonical: ev.html.canonical,
       headings: ev.html.headings.slice(0, 60),
       links: ev.html.links.slice(0, 400),
+      // Named buttons only (aria-label, title or id, or a consent-related class): the law checks look for consent controls.
+      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls)).slice(0, 100),
       scripts: ev.html.scripts.map((s) => ({ src: s.src, gated: s.gated, integrity: !!s.integrity })),
       iframes: ev.html.iframes,
       forms: ev.html.forms.map(({ innerHtml: _html, ...f }) => f),

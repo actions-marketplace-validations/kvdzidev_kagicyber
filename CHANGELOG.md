@@ -2,6 +2,64 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
+## [1.1.2] - 2026-12-10
+
+Fixes for false positives reported from a real audit (a Polish operator on a multilingual Astro site). Rules version 2026.12.2.
+
+### Fixed
+- C-04 and EU-A2d recognise rights written as a list ("Your rights: access, rectification, erasure...") and the usual headings in eight languages ("Ihre Rechte", "vos droits", "przysługuje Pani/Panu prawo").
+- EU-A3e accepts a persistent consent button named only by `aria-label` or `title`, or with an id such as `cc-reopen`; the banner's own "Manage settings" button does not count.
+- WooCommerce, PrestaShop, Magento and EmailJS are detected from their code (plugin paths, script variables), not from their names in the page text: an agency writing about WooCommerce is not running it. The same applies to the shop site-type signals.
+- The operator's tax ID and postal address are read from the whole privacy policy, not only its first 20,000 characters; "(NIP): 1234567890" and a Polish postal code with a town ("81-356 Gdynia") count as Polish signals.
+- Weak jurisdiction signals are hints: next to a medium or high country they are not listed (JSON `jurisdictions.hints`), and on a tie of weak signals (an en-US tag next to hreflang pl and de) no country's law is guessed.
+- When the audited version is in another language and hreflang names a version in the module's language (the homepage redirected to /en/, a /pl/ version exists), national rows that would fail are MANUAL and point at that version.
+- Addresses: English prose ("via pgvector. Redis 7") and CSS sizes ("2000px wide") are no longer taken for street names or postcodes.
+- HTML entities such as `&middot;`, `&ndash;` and `&copy;` are decoded in page text.
+
+## [1.1.1] - 2026-12-08
+
+A review of every legal rule and penalty against primary sources, and fewer false FAILs. Rules version 2026.12.1. KagiCyber remains a deterministic checklist, not legal advice: when it cannot judge, it says MANUAL.
+
+### Legal rules checked against primary sources
+- Every rule set (EU baseline, EU checklist, shop, SaaS and fintech checklists, national modules) and the penalty table were checked against primary sources (EUR-Lex, national legal gazettes, regulators) on 2026-12-07. Legal bases now cite the exact article and paragraph; wrong or outdated citations were corrected (for example GDPR art. 28 removed where art. 13(1)(e) applies, the repealed Consumer Credit Directive 2008/48 replaced by 2023/2225, French LCEN art. 1-1 for the operator notice).
+- Rules carry their sources and the date they were checked; the JSON output has `kind`, `source`, `checked` and `effectiveFrom` on each row. Rows whose source could not be confirmed are marked "(verify)".
+- Each row says what it rests on: the law itself, regulator guidance (at most PARTIAL in the EU-wide checklists, for example the reject button on the first cookie layer) or good practice (security.txt, accessibility outside the European Accessibility Act: weight 0, no penalty, shown as "Recommended").
+- Rules carry the date they apply from (for example AI Act art. 50, the withdrawal button of Directive 2023/2673, the new Consumer Credit Directive) and are MANUAL until then; rules not yet in force, such as Chile's new data protection law (15 October 2027) and India's DPDP obligations (13 May 2027), say so instead of failing the site today.
+- Penalty texts name the sanction and its conditions and say "statutory maximums, not predictions". Rules the law attaches no penalty to show none. Penalty amounts were added or corrected for many countries; amounts not confirmed keep "(verify)".
+- 310 rule definitions (was 274), 188 of them with a checked primary source and 88 marked "(verify)". New rules, most of which give MANUAL or PARTIAL rather than FAIL: supervisory authority and regulated professions (ECD art. 5(1)(e)-(f)), sponsored and affiliate content, ADR information, the harmonised guarantee notice, FTC reviews rule, California fees and data brokers, Québec privacy policy, and others.
+
+### Fewer false FAILs
+- Keyword checks in the EU-wide checklists cover eight languages. On a page in another language (for example Swedish, Czech, Japanese) a missing keyword is MANUAL with a note, not FAIL. Language detection now recognises 30 languages and scripts.
+- C-01: a missing e-mail address or geographic address FAILs; a missing register or VAT number is PARTIAL (needed only where the business is registered). Obfuscated e-mail addresses ("name [at] example [dot] com") are recognised.
+- C-11: terms are required of shops and of sites that conclude contracts online; a brochure site gets N/A at EU level (national rules such as the Polish UŚUDE art. 8 still apply).
+- C-14: accessibility is a legal duty for shops under the European Accessibility Act and good practice elsewhere.
+- C-10: Google Fonts loaded from Google are a note about German litigation risk, not an EU-wide failure.
+- The EU representative row (GDPR art. 27) is MANUAL: where the operator is established is a guess, and art. 27(2) has an exemption.
+- Rules for a region or a business type (Québec, health data in Washington, consumer credit, marketplaces) apply only when the site shows that trigger.
+- Traditional Chinese (zh-Hant, zh-TW, zh-HK) no longer counts as a signal for mainland China; Taiwan, Hong Kong and more currencies and phone prefixes are recognised.
+- National rules folded into a baseline row add their legal basis only where their trigger matches (for example Québec law is no longer added for an Ontario site).
+- More company forms are recognised as the operator's own legal form (AB, Oy, ApS, A/S, ЕООД, Α.Ε., d.o.o. and others).
+
+## [1.1.0] - 2026-12-07
+
+Fixes for false positives reported from real sites. Rules version 2026.12.
+
+### TLS
+- A server that leaves out its intermediate certificate no longer stops the audit with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. Like a browser, KagiCyber downloads the intermediate from the certificate's AIA address, checks every signature up to a trusted root and continues with full certificate verification. The problem is reported as a MEDIUM finding ("Server does not send its intermediate certificate": browsers cope, Node.js, curl, apps, webhooks and crawlers do not) with the fix.
+- Other certificate errors (expired, self-signed, wrong host name) no longer stop the audit either: the audited site's own pages are read without verification, the HIGH finding stays, and the limitations say so. Other hosts are never read without verification.
+- "could not reach" errors now explain the code in plain language (DNS, refused connection, timeout, certificate).
+
+### Compliance
+- National rule sets apply only at medium or high confidence. A single weak signal (a template's `og:locale="en_US"`, one price in USD, one phone prefix) no longer adds the US, California and US state modules; a low-confidence country is used only when nothing stronger exists.
+- Language tags count as audience hints, not operator location (2 points for the language, 1 for a region in the tag, each once).
+- The EU representative rule (GDPR art. 27) applies only to an operator clearly outside the EU.
+- Site types need real evidence, and the report shows it ("shop (cart link /koszyk, "do koszyka")"). A /checkout link, a Product schema or WooCommerce alone no longer make a shop; a customer login or a price list no longer make a shop a SaaS.
+- The operator's own legal form is read from operator context ("Sprzedawcą jest", "Administratorem jest", "©", or a NIP, KRS or address right after the name). Companies the site only names, such as payment operators, couriers, hosting and shop software, no longer count.
+- Sole traders: no KRS number, no share capital, no company form required (EU-A1a is MANUAL with the owner's-name requirement; PL-04 is N/A; the NIP identifies the CEIDG entry). REGON is never required. PL-04 now asks companies in the KRS for the KRS number and registry court; PL-05 (share capital) applies to the operator's own sp. z o.o. or S.A. only, not to a prosta spółka akcyjna.
+- Withdrawal: when the site says the right of withdrawal does not apply (for example personalised goods, CRD art. 16(c), art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta) and it sells such goods or grants no 14-day right, the information row passes and the withdrawal form and function rows are MANUAL ("confirm every product is excluded") instead of FAIL. The standard list of exceptions in ordinary terms does not trigger this.
+- The terminal report ends with the other output formats (`--json`, `--md`, `--html`, `--sarif`, `--junit`).
+- The Claude skill follows the same rules for site type, jurisdiction, the operator's legal form and withdrawal.
+
 ## [1.0.0] - 2026-11-25
 
 First public release.

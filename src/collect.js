@@ -3,6 +3,7 @@ import { tlsInfo, acceptsLegacyTls, mailDns } from './net.js';
 import { LEGAL_KEYWORDS, COMMON_LEGAL_PATHS } from './knowledge.js';
 import { apexOf, sameSite, isLocalHost, safeUrl, htmlToText, uniq } from './util.js';
 import { assertPublicHost } from './netguard.js';
+import { explainNetworkError } from './http.js';
 
 const TEXT_CAP = 60_000;
 const MAX_SCRIPTS = 30;
@@ -71,6 +72,8 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
     limitations: [],
   };
 
+  // Hosts of the audited site may be read without certificate verification if their chain cannot be repaired.
+  fetcher.site ??= ev.apex;
   onStep('Fetching homepage');
   let home = await fetcher.get(url.href);
   if (!home.ok && url.protocol === 'https:' && home.status === 0) {
@@ -82,7 +85,10 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
       home = alt;
     }
   }
-  if (!home.status) throw new Error(`could not reach ${url.href} (${home.error})`);
+  if (!home.status) {
+    const why = explainNetworkError(home.error);
+    throw new Error(`could not reach ${url.href} (${home.error}${why ? `: ${why}` : ''})`);
+  }
   // An error page, a bot block or a file is not the site: scoring it would produce a confident but false report.
   if (home.status >= 400) throw new Error(`could not audit ${home.finalUrl || url.href}: the homepage returned HTTP ${home.status} (an error page, a login wall or a bot/WAF block would give a misleading report)`);
   const ctype = home.headers?.['content-type'] || '';
@@ -260,6 +266,11 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
   if (fetcher.skipped) ev.limitations.push(`${fetcher.skipped} request(s) were not made because the request budget (${fetcher.maxRequests}) ran out; checks that needed them are marked MANUAL or not run. Raise it with --max-requests.`);
   const failed = fetcher.log.filter((l) => !l.status && l.error && l.error !== 'request budget exhausted').length;
   if (failed) ev.limitations.push(`${failed} request(s) failed (timeout or network error); checks that needed them are marked MANUAL or not run.`);
+  ev.tlsRepairs = fetcher.tlsSummary();
+  for (const r of ev.tlsRepairs) {
+    if (r.mode === 'chain') ev.limitations.push(`${r.host} does not send its intermediate certificate (${r.error}). Like a browser, KagiCyber downloaded it from ${r.intermediates.map((i) => i.url).join(', ')}, checked every signature up to a trusted root and continued with full certificate verification.`);
+    else if (r.mode === 'unverified') ev.limitations.push(`The certificate of ${r.host} could not be verified (${r.error}${r.reason ? `; ${r.reason}` : ''}). Its pages were read without certificate verification so the audit could continue; see the TLS finding.`);
+  }
   ev.requests = fetcher.count;
   ev.requestLog = fetcher.log;
   return ev;
