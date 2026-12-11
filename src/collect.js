@@ -1,11 +1,12 @@
 import { parseHtml } from './html.js';
 import { tlsInfo, acceptsLegacyTls, mailDns } from './net.js';
 import { LEGAL_KEYWORDS, COMMON_LEGAL_PATHS } from './knowledge.js';
-import { apexOf, sameSite, isLocalHost, safeUrl, htmlToText, uniq } from './util.js';
+import { apexOf, sameSite, sameBrand, isLocalHost, safeUrl, htmlToText, uniq } from './util.js';
 import { assertPublicHost } from './netguard.js';
 import { explainNetworkError } from './http.js';
 
 const TEXT_CAP = 60_000;
+const LEGAL_TEXT_CAP = 300_000;
 const MAX_SCRIPTS = 30;
 const LINK_SAMPLE = 8;
 
@@ -18,13 +19,38 @@ export function normalizeTarget(input) {
   return u;
 }
 
+// Short keywords (rodo, gdpr, agb, cgu) must be whole words: "rodo" is inside "międzynarodowe".
+const kw = (w) => (/^[a-z]{2,4}$/.test(w) ? new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u') : { test: (s) => s.includes(w) });
+const KEYWORD_TESTS = Object.fromEntries(Object.entries(LEGAL_KEYWORDS).map(([kind, words]) => [kind, words.map((w) => kw(w.toLowerCase()))]));
+
 export function classifyLink(link) {
   const hay = `${link.text || ''} ${decodeURIComponentSafe(link.href || '')}`.toLowerCase();
   const kinds = [];
-  for (const [kind, words] of Object.entries(LEGAL_KEYWORDS)) {
-    if (words.some((w) => hay.includes(w.toLowerCase()))) kinds.push(kind);
+  for (const [kind, tests] of Object.entries(KEYWORD_TESTS)) {
+    if (tests.some((t) => t.test(hay))) kinds.push(kind);
   }
   return kinds;
+}
+
+/**
+ * Order the candidate links for one kind of legal page, best first: a keyword in the link text beats one only in the
+ * URL, and for the privacy policy a cookie-settings or privacy-settings page comes last (it is the consent manager,
+ * not the policy).
+ */
+const LEGAL_SLUG = /\/(privacy|privacy[-_]policy|privacy[-_]notice|polityka[-_]prywatnosci|datenschutz|datenschutzerklaerung|confidentialite|privacidad|terms|terms[-_]of[-_](service|use)|tos|regulamin|agb|cgu|cgv|impressum|imprint|legal[-_]notice|mentions[-_]legales|cookies?|cookie[-_]policy)(\.html?)?\/?$/i;
+const SETTINGS = /settings|preferences|einstellungen|ustawienia|paramètres|parametres|configuraci|impostazioni|instellingen|choices|manage/i;
+export function rankLinks(kind, links) {
+  const score = (l) => {
+    const text = (l.text || '').toLowerCase().trim();
+    let s = KEYWORD_TESTS[kind].some((t) => t.test(text)) ? 2 : 0;
+    // A short link text ("Privacy", "Privacy policy") and a legal slug at the end of the path beat a marketing page
+    // whose title contains the word ("Privacy-focused web analytics").
+    if (s && text.split(/\s+/).length <= 4) s += 1;
+    if (LEGAL_SLUG.test(safeUrl(l.href)?.pathname || '')) s += 2;
+    if (kind === 'privacy' && SETTINGS.test(`${text} ${l.href}`)) s -= 4;
+    return s;
+  };
+  return links.map((l, i) => ({ l, i, s: score(l) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.l);
 }
 
 function decodeURIComponentSafe(s) {
@@ -38,7 +64,7 @@ function decodeURIComponentSafe(s) {
 /**
  * Collect public evidence about a site. Passive: only what a normal visit loads, plus
  * robots.txt, sitemap, security.txt, llms.txt, one random 404 path, the www/non-www twin,
- * a small sample of internal links, same-site source maps, up to four common privacy-policy paths when none
+ * a small sample of internal links, same-site source maps, up to four common privacy and terms paths when none
  * is linked, two TLS handshakes (certificate, legacy protocol) and DNS.
  * Independent requests run in parallel within the fetcher's per-host limits.
  */
@@ -105,17 +131,20 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
   ev.rawHtml = html;
   const origin = finalUrl.origin;
 
-  // Legal-page candidates from homepage links.
+  // Legal-page candidates from homepage links, on this site or another domain of the same brand (doctolib.legal).
   const byKind = {};
   for (const link of parsed.links) {
     if (link.mailto) continue;
     const lu = safeUrl(link.href);
-    if (!lu || !sameSite(lu.hostname, siteHost)) continue;
+    if (!lu || !/^https?:$/.test(lu.protocol) || !sameBrand(lu.hostname, siteHost)) continue;
+    // "#" or "/#cookies": a button styled as a link that opens a dialog on this page, not a page to fetch.
+    if (String(link.href).includes('#') && lu.href.split('#')[0] === finalUrl.href.split('#')[0]) continue;
     for (const kind of classifyLink(link)) {
       byKind[kind] ??= [];
       if (!byKind[kind].some((l) => l.href === link.href)) byKind[kind].push(link);
     }
   }
+  for (const [kind, list] of Object.entries(byKind)) byKind[kind] = rankLinks(kind, list);
   ev.linksByKind = Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v.slice(0, 5)]));
 
   onStep('Collecting pages, scripts, TLS and DNS in parallel');
@@ -185,17 +214,29 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
       ev.pages.push({ kind, url: link.href, linkText: link.text, sameAs: true });
       continue;
     }
-    const p = fetcher.get(link.href, { maxBytes: 2_000_000 }).then((r) => pageRecord(kind, link, r));
+    // When the best link gives an error, an empty page or a PDF, try the next two candidates before giving up.
+    const p = (async () => {
+      let first = null;
+      for (const cand of (byKind[kind] || []).slice(0, 3)) {
+        if (cand !== link && fetched.has(cand.href)) continue;
+        const rec = pageRecord(kind, cand, await fetcher.get(cand.href, { maxBytes: 2_000_000 }));
+        first ??= rec;
+        if (rec.status === 200 && !rec.pdf && rec.textLength >= 300) return rec;
+      }
+      return first;
+    })();
     fetched.set(link.href, p);
     tasks.push(p.then((rec) => ev.pages.push(rec)));
   }
-  if (!byKind.privacy) {
+  // No link found (a footer rendered by JavaScript): try the usual paths, up to four per kind.
+  for (const kind of Object.keys(COMMON_LEGAL_PATHS)) {
+    if (byKind[kind]) continue;
     tasks.push(
       (async () => {
-        for (const path of COMMON_LEGAL_PATHS.privacy) {
+        for (const path of COMMON_LEGAL_PATHS[kind]) {
           const p = await fetcher.get(`${origin}${path}`, { maxBytes: 2_000_000 });
           if (p.status === 200 && htmlToText(p.body).length > 500 && (p.body || '').slice(0, 2000) !== html.slice(0, 2000)) {
-            ev.pages.push({ ...pageRecord('privacy', { href: `${origin}${path}`, text: '' }, p), guessed: true });
+            ev.pages.push({ ...pageRecord(kind, { href: `${origin}${path}`, text: '' }, p), guessed: true });
             break;
           }
         }
@@ -321,7 +362,10 @@ async function collectScripts(ev, parsed, fetcher, host, origin) {
 }
 
 function pageRecord(kind, link, p) {
-  const text = htmlToText(p.body || '');
+  const contentType = p.headers?.['content-type'] || null;
+  // A PDF is not parsed (no dependency for it): its text is unknown, which the checks treat as MANUAL, not missing.
+  const pdf = /application\/pdf/i.test(contentType || '') || /\.pdf($|\?)/i.test(p.finalUrl || link.href || '');
+  const text = pdf ? '' : htmlToText(p.body || '');
   return {
     kind,
     url: link.href,
@@ -329,9 +373,11 @@ function pageRecord(kind, link, p) {
     status: p.status,
     error: p.error || null,
     finalUrl: p.finalUrl,
-    contentType: p.headers?.['content-type'] || null,
+    contentType,
+    pdf,
     textLength: text.length,
-    text: text.slice(0, TEXT_CAP),
+    // Long policies put the complaint right, the operator's details and the register numbers at the end.
+    text: text.slice(0, LEGAL_TEXT_CAP),
     rawSample: (p.body || '').slice(0, 4000),
     lang: (p.body || '').match(/<html\b[^>]*\blang=["']?([\w-]+)/i)?.[1] || null,
   };

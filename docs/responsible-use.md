@@ -5,7 +5,7 @@
 - the page you name (following redirects) and `http://<host>/` once without following redirects;
 - the www or non-www twin of the host, once, without following redirects;
 - `/robots.txt`, the sitemap it names (or `/sitemap.xml`), `/.well-known/security.txt`, `/llms.txt` and one random non-existent path;
-- up to 7 legal and contact pages linked from the homepage (privacy, cookies, terms, imprint, contact, accessibility, returns), or up to 4 common privacy-policy paths if none is linked;
+- up to 7 legal and contact pages linked from the homepage (privacy, cookies, terms, imprint, contact, accessibility, returns), on the site or on another domain of the same brand (for example doctolib.legal for doctolib.fr), with up to two further candidates when a page fails or is empty, or up to 4 common privacy and terms paths each if none is linked;
 - up to 8 internal links from the homepage (broken-link check, first 16 KB only);
 - first-party JavaScript referenced by the page (up to 30 files) and the source maps those files reference (up to 5);
 - one TLS handshake, one handshake limited to TLS 1.0/1.1, and public DNS records (MX, SPF, DMARC, CAA and, unless `--no-dns`, common DKIM selectors, MTA-STS, TLS-RPT and DNSSEC).

@@ -60,7 +60,7 @@ const LATE_2673 = 'Directive (EU) 2023/2673 applies through national law. On 30 
  * lookaheads are anchored at the start, so each scans the text once.
  */
 const SEARCH = 'search|szukaj|wyszukiw|suche|rechercher|buscar|búsqueda|ricerca|zoeken';
-const MULTI_SELLER = 'compare prices|price comparison|porównaj ceny|porównywarka cen|preisvergleich|comparateur de prix|comparador de precios|comparatore di prezzi|prijsvergelijk|marketplace|other sellers|more sellers|all sellers|offers from \\d+|sold by (a )?third[- ]party|inni sprzedawcy|pozostali sprzedawcy|oferty od \\d+|w \\d+ sklepach|weitere anbieter|andere händler|autres vendeurs|otros vendedores|altri venditori|andere verkopers';
+const MULTI_SELLER = 'compare prices|price comparison|porównaj ceny|porównywarka cen|preisvergleich|comparateur de prix|comparador de precios|comparatore di prezzi|prijsvergelijk|marketplace sellers|sellers on (our|the) marketplace|other sellers|more sellers|all sellers|offers from \\d+|sold by (a )?third[- ]party|inni sprzedawcy|pozostali sprzedawcy|oferty od \\d+|w \\d+ sklepach|weitere anbieter|andere händler|autres vendeurs|otros vendedores|altri venditori|andere verkopers';
 const MULTI_SELLER_SEARCH = `^(?=[\\s\\S]*?(?:${SEARCH}))(?=[\\s\\S]*?(?:${MULTI_SELLER}))`;
 
 /** Links of common affiliate networks (outbound offer links that earn a commission). */
@@ -73,7 +73,7 @@ const AFFILIATE_LINKS = 'amzn\\.to|[?&]tag=[\\w.-]+-2\\d(?![\\w])|awin1\\.com|tr
 const PUBLIC_SECTOR = 'biuletyn informacji publicznej|bip\\.[a-z0-9-]+\\.pl|urząd (gminy|miasta|miejski|marszałkowski|wojewódzki)|urzad (gminy|miasta|miejski)|starostwo powiatowe|ministerstwo [a-ząćęłńóśźż]+|official website of the|municipality of|city council|county council|stadtverwaltung|gemeindeverwaltung|gemeindeamt|landratsamt|bundesministerium|landesregierung|hôtel de ville|\\bmairie\\b|ministère de|préfecture de|ayuntamiento de|ministerio de|diputación provincial|comune di|ministero dell|rijksoverheid|câmara municipal|ministério d';
 
 /** The operator says its activity is licensed or supervised (not a GDPR supervisory authority). */
-const AUTHORISATION = 'licensed (and regulated )?by|authori[sz]ed (and regulated )?by|regulated by|supervised by|under the supervision of|licencj[aię] (nr|numer)|zezwoleni[ae] (nr|numer|komisji|prezesa|ministra)|pod nadzorem|erlaubnis nach|konzession|agréé par|autoridad (de supervisión|supervisora)|autorizad[ao] por|autorità di vigilanza|autorizzat[ao] da|vergunning van';
+const AUTHORISATION = 'licensed (and regulated )?by|authori[sz]ed and regulated by|authori[sz]ed by the [\\w ]{0,40}(authority|commission|bank|regulator)|regulated by|supervised by|under the supervision of|licencj[aię] (nr|numer)|zezwoleni[ae] (nr|numer|komisji|prezesa|ministra)|pod nadzorem|erlaubnis nach|konzession|agréé par|autoridad (de supervisión|supervisora)|autorizad[ao] por|autorità di vigilanza|autorizzat[ao] da|vergunning van';
 
 /** Regulated professions (E-Commerce Directive art. 5(1)(f)). */
 const PROFESSION = 'adwokat|radc(a|y) prawn|notariusz|\\bnotary\\b|attorney at law|solicitor|barrister|rechtsanwalt|steuerberater|wirtschaftsprüfer|doradc(a|y) podatkow|biegł(y|ego) rewident|lekarz (dentysta|specjalista)|gabinet (lekarski|stomatologiczny)|zahnarzt|\\bavocat\\b|expert-comptable|\\babogado\\b|\\bavvocato\\b|commercialista|\\badvocaat\\b|izb(a|y) (lekarsk|adwokack|radców|notarialn)|(rechtsanwalts|ärzte|steuerberater)kammer|chartered accountant|kancelaria (prawna|adwokacka|radcy|notarialna)';
@@ -122,16 +122,16 @@ export const EU = [
     count({ where: 'privacy', groups: [
       ['controller identity', 'controller|administrator(em)? (danych|jest)|administratorem|verantwortlich|responsable du traitement|titular|titolare|verwerkingsverantwoordelijke|responsável pelo tratamento'],
       ['purposes', 'purpose|cel(u|ach|em)? przetwarzania|w celu|zweck|finalit|propósito|finalidad|\\bdoel|finalidade'],
-      ['legal basis', 'legal basis|lawful basis|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
+      ['legal basis', 'legal bas(is|es)|lawful bas(is|es)|legitimate interests?|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
     ] }), 'Name the controller and list each purpose with its legal basis (art. 6 GDPR), including the legitimate interests pursued where art. 6(1)(f) is relied on.', unverified(S.gdpr)),
   R('EU-A2b', 'Privacy notice: recipients and international transfers', 2, 'GDPR art. 13(1)(e); art. 13(1)(f) where applicable',
     // Not expressible yet: the transfers group should be required only when the inventory found non-EEA providers.
     count({ where: 'privacy', min: 2, groups: [
       ['recipients', 'recipient|odbiorc|empfänger|destinataire|destinatario|ontvanger|destinatários|processor|podmiot(y|om) przetwarzaj'],
-      ['transfers / safeguards', 'third countr|outside the (EEA|EU|European)|państw(a|ach) trzecich|poza (EOG|Europejski|UE)|drittland|pays tiers|terceros países|paesi terzi|derde landen|países terceiros|standard contractual|\\bSCC|Data Privacy Framework|adequacy'],
+      ['transfers / safeguards', 'third countr|outside the (EEA|EU|European)|państw(a|ach) trzecich|poza (EOG|Europejski|UE)|drittl(a|ä)nd|drittstaat|angemessenheitsbeschluss|standardvertragsklausel|pays tiers|clauses contractuelles types|décision d.adéquation|terceros países|cláusulas contractuales tipo|terceros países|paesi terzi|derde landen|países terceiros|standard contractual|standard data protection clauses|binding corporate rules|transfers? of (your )?personal (data|information)|international (data )?transfers?|\\bSCC|Data Privacy Framework|adequacy'],
     ] }), 'List recipients (incl. processors such as hosting, analytics, form tools). Where data goes outside the EEA (e.g. Google, Meta, US form tools), explain the transfer and the safeguard used.', unverified(S.gdpr)),
   R('EU-A2c', 'Privacy notice: retention periods', 2, 'GDPR art. 13(2)(a)',
-    text('retention|retain|stored for|kept for|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação', 'privacy'),
+    text('retention|retain|stored for|kept for|how long (we|do we|will we) (keep|store|hold)|(keep|store|hold) [^.]{0,60}\\bfor (up to )?\\d+ (years?|months?|days)|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação', 'privacy'),
     'State how long each category of data is kept, or the criteria used.', unverified(S.gdpr)),
   R('EU-A2d', 'Privacy notice: data-subject rights and complaint', 3, 'GDPR art. 13(2)(b)-(d); (c) only for processing based on consent',
     count({ where: 'privacy', min: 3, groups: [
@@ -311,7 +311,7 @@ export const FINTECH = [
     'Show the standard CFD risk warning with the firm-specific loss percentage.', { applies: 'fintech', trigger: '\\bCFDs?\\b', note: 'The warning is a national measure in each Member State. A FAIL fits CFD providers; for affiliates it is PARTIAL.', ...ok(S.esma796, S.mifir) }),
   R('FIN-07', 'Crypto: MiCA white papers, risk warnings and marketing labels', 2, 'Regulation (EU) 2023/1114 (MiCA) art. 59, art. 66(2)-(3), (5) (crypto-asset service providers); art. 7, 29, 53 (marketing communications of offerors and issuers); the transitional period under art. 143(3) ended by 1 Jul 2026 at the latest',
     text('\\bMiCA\\b|white ?paper|\\bCASP\\b|crypto-asset service provider'),
-    'Offerors and issuers: publish the white paper and label marketing communications. Crypto-asset service providers: link the white papers of the crypto-assets offered, warn about the risks and publish the information on climate and environmental impact.', { applies: 'fintech', trigger: 'crypto|kryptowalut|bitcoin|\\btoken', missing: 'partial', ...ok(S.mica) }),
+    'Offerors and issuers: publish the white paper and label marketing communications. Crypto-asset service providers: link the white papers of the crypto-assets offered, warn about the risks and publish the information on climate and environmental impact.', { applies: 'fintech', trigger: 'crypto|kryptowalut|bitcoin|stablecoin|e-money tokens?|asset-referenced tokens?|tokens? (sale|offering|holders)|\\bICO\\b', missing: 'partial', ...ok(S.mica) }),
   R('FIN-08', 'Complaint procedure and financial ADR', 2, 'Directive (EU) 2015/2366 (PSD2) art. 101(1)-(4); Directive 2013/11/EU art. 13',
     text('reklamacj|complaint|beschwerde|réclamation|reclamación|reclamo|Rzecznik Finansowy|Financial Ombudsman|Ombudsmann|médiateur|FIN-NET'), 'Describe the complaint procedure, deadlines and the competent financial ADR body.',
     { applies: 'fintech', missing: 'partial', note: 'Payment service providers must give the ADR information on their website (PSD2 art. 101(4)): for them a missing statement is a FAIL.', ...ok(S.psd2) }),

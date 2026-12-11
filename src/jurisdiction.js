@@ -35,34 +35,53 @@ const LANG = {
 };
 
 const CURRENCY = [
-  [/\bzł\b|\bPLN\b/, 'PL', 2], [/£|\bGBP\b/, 'GB', 2], [/\bCHF\b/, 'CH', 2], [/R\$|\bBRL\b/, 'BR', 2], [/MX\$|\bMXN\b/, 'MX', 2],
-  [/C\$|\bCAD\b/, 'CA', 2], [/A\$|\bAUD\b/, 'AU', 2], [/₹|\bINR\b/, 'IN', 2], [/₩|\bKRW\b/, 'KR', 2], [/₺|\bTRY\b/, 'TR', 2],
+  [/\bzł\b|\bPLN\b/, 'PL', 2], [/£|\bGBP\b/, 'GB', 2], [/\bCHF\b/, 'CH', 2], [/(?<![A-Z])R\$|\bBRL\b/, 'BR', 2], [/MX\$|\bMXN\b/, 'MX', 2],
+  [/(?<![A-Z])C\$|\bCAD\b/, 'CA', 2], [/(?<![A-Z])A\$|\bAUD\b/, 'AU', 2], [/₹|\bINR\b/, 'IN', 2], [/₩|\bKRW\b/, 'KR', 2], [/₺|\bTRY\b/, 'TR', 2],
   [/\bUSD\b|US\$/, 'US', 1], [/\bSEK\b/, 'SE', 2], [/\bDKK\b/, 'DK', 2], [/\bNOK\b/, 'NO', 2], [/\bCZK\b|\bKč\b/, 'CZ', 2],
   [/\bHUF\b|\bFt\b/, 'HU', 1], [/\bRON\b|\blei\b/, 'RO', 1], [/\bAED\b/, 'AE', 2], [/\bSAR\b/, 'SA', 2], [/\bZAR\b/, 'ZA', 2], [/₦|\bNGN\b/, 'NG', 2],
-  [/\bJPY\b/, 'JP', 2], [/\bCNY\b|\bRMB\b/, 'CN', 2], [/\bTWD\b|NT\$/, 'TW', 2], [/\bHKD\b|HK\$/, 'HK', 2], [/\bSGD\b|S\$/, 'SG', 2],
-  [/\bNZD\b|NZ\$/, 'NZ', 2], [/\bIDR\b/, 'ID', 2], [/\bVND\b|₫/, 'VN', 2],
+  [/\bJPY\b/, 'JP', 2], [/\bCNY\b|\bRMB\b/, 'CN', 2], [/\bTWD\b|NT\$/, 'TW', 2], [/\bHKD\b|HK\$/, 'HK', 2], [/\bSGD\b|(?<![A-Z])S\$/, 'SG', 2],
+  [/\bNZD\b|(?<![A-Z])NZ\$/, 'NZ', 2], [/\bIDR\b/, 'ID', 2], [/\bVND\b|₫/, 'VN', 2],
 ];
 
-const PHONE = { 48: 'PL', 49: 'DE', 43: 'AT', 33: 'FR', 39: 'IT', 34: 'ES', 31: 'NL', 32: 'BE', 353: 'IE', 351: 'PT', 46: 'SE', 45: 'DK', 358: 'FI', 420: 'CZ', 421: 'SK', 36: 'HU', 40: 'RO', 359: 'BG', 30: 'GR', 385: 'HR', 386: 'SI', 44: 'GB', 41: 'CH', 47: 'NO', 90: 'TR', 55: 'BR', 52: 'MX', 81: 'JP', 82: 'KR', 86: 'CN', 886: 'TW', 852: 'HK', 63: 'PH', 62: 'ID', 84: 'VN', 91: 'IN', 61: 'AU', 64: 'NZ', 65: 'SG', 972: 'IL', 971: 'AE', 966: 'SA', 27: 'ZA', 234: 'NG', 254: 'KE' };
+const PHONE = { 48: 'PL', 49: 'DE', 43: 'AT', 33: 'FR', 39: 'IT', 34: 'ES', 31: 'NL', 32: 'BE', 353: 'IE', 351: 'PT', 46: 'SE', 45: 'DK', 358: 'FI', 372: 'EE', 371: 'LV', 370: 'LT', 352: 'LU', 356: 'MT', 357: 'CY', 420: 'CZ', 421: 'SK', 36: 'HU', 40: 'RO', 359: 'BG', 30: 'GR', 385: 'HR', 386: 'SI', 44: 'GB', 41: 'CH', 47: 'NO', 90: 'TR', 55: 'BR', 52: 'MX', 81: 'JP', 82: 'KR', 86: 'CN', 886: 'TW', 852: 'HK', 63: 'PH', 62: 'ID', 84: 'VN', 91: 'IN', 61: 'AU', 64: 'NZ', 65: 'SG', 972: 'IL', 971: 'AE', 966: 'SA', 27: 'ZA', 234: 'NG', 254: 'KE' };
 
 /** Chinese written in traditional characters (Taiwan, Hong Kong, Macau) is not a signal for mainland China. */
 const traditionalChinese = (tag) => /^zh-(hant|tw|hk|mo)\b/.test(tag);
 
+// Register and tax identifiers: the operator shows its own. 3 points.
 const COMPANY = [
   // "NIP: 123-456-78-90", "(NIP): 1234567890", "NIP PL1234567890".
-  [/\bsp\.\s?z\s?o\.?\s?o\.?|\bNIP\)?[:\s]*(PL)?\s?\d{3}[- ]?\d{3}[- ]?\d{2}[- ]?\d{2}\b|\bKRS[:\s]*\d{10}|\bREGON\b/i, 'PL', 3],
-  [/\bGmbH\b|\bUSt-?IdNr|\bHRB\s?\d+|Amtsgericht/i, 'DE', 3],
-  [/\bSIRET\b|\bSIREN\b|\bRCS\s+[A-Z][a-z]+|\bSARL\b|\bSAS\b au capital/i, 'FR', 3],
-  [/\bP\.?\s?IVA\b|Partita IVA|\bS\.r\.l\.|\bS\.p\.A\./i, 'IT', 3],
-  [/\bCIF[:\s]*[A-Z]\d{7}|\bNIF[:\s]*[A-Z0-9]\d{7}|\bS\.L\.U?\b/i, 'ES', 3],
-  [/\bKvK\b|\bB\.V\.\b/i, 'NL', 3],
+  [/\bNIP\)?[:\s]*(PL)?\s?\d{3}[- ]?\d{3}[- ]?\d{2}[- ]?\d{2}\b|\bKRS[:\s]*\d{10}|\bREGON\b/i, 'PL', 3],
+  [/\bUSt-?IdNr|\bHRB\s?\d+|Amtsgericht/i, 'DE', 3],
+  [/\bSIRET\b|\bSIREN\b|\bRCS\s+[A-Z][a-z]+|\bSAS\b au capital/i, 'FR', 3],
+  [/\bP\.?\s?IVA\b|Partita IVA/i, 'IT', 3],
+  [/\bCIF[:\s]*[A-Z]\d{7}|\bNIF[:\s]*[A-Z0-9]\d{7}/i, 'ES', 3],
+  [/\bKvK\b/i, 'NL', 3],
   [/Companies House|Registered in England|company number \d{8}/i, 'GB', 3],
-  [/\bABN[:\s]*\d{2}\s?\d{3}\s?\d{3}\s?\d{3}|\bPty\.? Ltd\b/i, 'AU', 3],
-  [/\bCNPJ\b|\bLtda\.?\b/i, 'BR', 3],
-  [/\bGSTIN\b|Pvt\.? Ltd/i, 'IN', 3],
+  [/\bABN[:\s]*\d{2}\s?\d{3}\s?\d{3}\s?\d{3}/i, 'AU', 3],
+  [/\bCNPJ\b/i, 'BR', 3],
+  [/\bGSTIN\b/i, 'IN', 3],
   [/\bUID[:\s]*CHE-|\bCHE-\d{3}\.\d{3}\.\d{3}/i, 'CH', 3],
   [/\bATU\d{8}\b|\bFN\s?\d{5,6}[a-z]\b/i, 'AT', 3],
+  [/registrikood|\bEE\d{9}\b/i, 'EE', 3],
 ];
+// Company forms alone: a page can name a subsidiary or a partner ("Locker InPost Italia S.r.l." in a list of
+// documents), so a form counts 2 and only when no other country has a register or tax identifier.
+const FORMS = [
+  [/\bsp\.\s?z\s?o\.?\s?o\.?/i, 'PL'], [/\bGmbH\b/, 'DE'], [/\bSARL\b/, 'FR'], [/\bS\.r\.l\.|\bS\.p\.A\./, 'IT'],
+  [/\bS\.L\.U?\b/, 'ES'], [/\bB\.V\.(?!\p{L})/u, 'NL'], [/\bPty\.? Ltd\b/, 'AU'], [/\bLtda\.?(?!\p{L})/u, 'BR'], [/Pvt\.? Ltd/, 'IN'], [/(?<!\p{L})OÜ(?!\p{L})/u, 'EE'],
+];
+
+/** The homepage redirected from the root to a market path such as /en-pl/ or /de-de/. */
+function geoRedirect(ev) {
+  try {
+    const final = new URL(ev.home?.finalUrl || '');
+    const input = new URL(/^https?:/i.test(ev.input || '') ? ev.input : `https://${ev.input || ev.host}`);
+    return input.pathname === '/' && /^\/[a-z]{2}[-_][a-z]{2}(\/|$)/i.test(final.pathname);
+  } catch {
+    return false;
+  }
+}
 
 export function countryInfo(code) {
   const c = COUNTRIES[code];
@@ -95,31 +114,59 @@ export function detectJurisdictions(ev) {
       add(LANG[lc], 2, `page language "${lc}"`);
     }
     const rc = region?.toUpperCase();
-    if (rc && COUNTRIES[rc] && !seenRegion.has(rc)) {
+    if (rc && COUNTRIES[rc] && !seenRegion.has(rc) && !geoRedirect(ev)) {
       seenRegion.add(rc);
       add(rc, 1, `language tag ${l}`);
     }
   }
-  for (const h of ev.html.hreflang) {
-    if (/x-default/i.test(h.lang)) continue;
+  // hreflang lists the markets a site serves. A handful can hint at the operator's country; a long list (Stripe has
+  // dozens) says the site is international and nothing about where its operator is.
+  const alternates = ev.html.hreflang.filter((h) => !/x-default/i.test(h.lang));
+  const seenAlt = new Set();
+  for (const h of alternates.length <= 4 ? alternates : []) {
     const parts = h.lang.toLowerCase().split('-');
     const region = parts.find((p, i) => i > 0 && p.length === 2);
     const code = region && COUNTRIES[region.toUpperCase()] ? region.toUpperCase() : traditionalChinese(h.lang.toLowerCase()) ? null : LANG[parts[0]];
+    if (!code || seenAlt.has(code)) continue;
+    seenAlt.add(code);
     add(code, 1, `hreflang ${h.lang}`);
   }
+  // A homepage that redirected to a market path (/en-pl/) was localised for the visitor's location: its prices and
+  // region tag describe the auditor, not the operator.
+  const geo = geoRedirect(ev);
   const text = ev.html.text.slice(0, 40000);
-  for (const [re, code, pts] of CURRENCY) if (re.test(text)) add(code, pts, `currency ${text.match(re)[0]}`);
+  if (!geo) for (const [re, code, pts] of CURRENCY) if (re.test(text)) add(code, pts, `currency ${text.match(re)[0]}`);
   for (const m of text.matchAll(/\+(\d{2,3})[\s(-]?\d/g)) {
     const code = PHONE[m[1]] || PHONE[m[1].slice(0, 2)];
     if (code && !(signals[code] || []).some((s) => s.startsWith('phone'))) add(code, 1, `phone prefix +${m[1]}`);
   }
   // Long privacy policies often put the operator's details (NIP, address) at the end, so read the whole page.
-  const legalText = `${text} ${ev.pages.map((p) => (p.text || '').slice(0, 150000)).join(' ')}`;
-  for (const [re, code, pts] of COMPANY) if (re.test(legalText)) add(code, pts, `company identifier "${legalText.match(re)[0].trim().slice(0, 30)}"`);
+  const legalText = `${text} ${ev.pages.map((p) => (p.text || '').slice(0, 300000)).join(' ')}`;
+  const withId = new Set();
+  for (const [re, code, pts] of COMPANY) {
+    if (!re.test(legalText)) continue;
+    withId.add(code);
+    add(code, pts, `company identifier "${legalText.match(re)[0].trim().slice(0, 30)}"`);
+  }
   // A Polish postal address: "81-356 Gdynia", "00-001 Warszawa" (the NN-NNN format is used only in Poland).
   const plPost = legalText.match(/(?<![\d-])\d{2}-\d{3}\s+(?=[A-ZĆŁŚŹŻ])[\p{Lu}][\p{Ll}]+/u);
   if (plPost) add('PL', 2, `postal address "${plPost[0]}"`);
-  if (/€|\bEUR\b/.test(text) && !Object.keys(score).some((c) => COUNTRIES[c]?.[2])) add('EU', 1, 'prices in EUR');
+  // A US postal address: "Foster City, CA 94404" (city, state code, ZIP), and a US corporate form next to it.
+  const usPost = legalText.match(/\p{L}[\p{L}.'-]*,\s+(A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]),?\s+\d{5}(-\d{4})?(?!\d)/u);
+  // EU privacy policies list their US processors with addresses ("Google LLC, Mountain View, CA 94043"): a US address
+  // counts only when no other country has the operator's register or tax identifier.
+  const usAllowed = ![...withId].some((c) => c !== 'US');
+  if (usPost && usAllowed) add('US', 3, `postal address "${usPost[0].slice(-24)}"`);
+  const usForm = legalText.match(/\b[\p{Lu}][\p{L}\d&.-]*,? (Inc\.|LLC\b|L\.L\.C\.|Corp\.|Corporation\b)|\ba Delaware (corporation|limited liability company)/u);
+  if (usAllowed && usForm && (usPost || /\bDelaware\b/.test(usForm[0]))) add('US', 2, `company form "${usForm[0].trim().slice(0, 30)}"`);
+  if (usPost && usAllowed) withId.add('US');
+  // Last, the forms: one of a subsidiary ("PostHog GmbH" next to PostHog Inc. in San Francisco) does not count when
+  // another country already has the operator's identifier or address.
+  for (const [re, code] of FORMS) {
+    if (!re.test(legalText) || [...withId].some((c) => c !== code)) continue;
+    add(code, 2, `company form "${legalText.match(re)[0].trim()}"`);
+  }
+  if (/€|\bEUR\b/.test(text) && !Object.keys(score).some((c) => COUNTRIES[c]?.[1])) add('EU', 1, 'prices in EUR');
 
   const all = Object.entries(score)
     .filter(([code]) => code !== 'EU')
@@ -139,6 +186,6 @@ export function detectJurisdictions(ev) {
     hints,
     eu,
     global: list.length === 0,
-    note: list.length === 0 ? 'No clear country signals: audited against the global baseline (EU/GDPR level).' : null,
+    note: list.length === 0 ? 'No clear country signals: audited against the EU/GDPR baseline only; no national law applied. Add --include (for example --include US,GB) to check national rules.' : null,
   };
 }

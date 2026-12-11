@@ -1,4 +1,4 @@
-import { safeUrl, sameSite } from '../util.js';
+import { safeUrl, sameBrand } from '../util.js';
 import { detectEntity } from './entity.js';
 import { siteLanguage, pageLang } from './lang.js';
 
@@ -31,11 +31,13 @@ export function buildContext(result) {
   const legal = pages.map((p) => p.text || '').join(' ');
   const texts = { home, privacy: textOf('privacy'), terms: textOf('terms'), imprint: textOf('imprint'), cookies: textOf('cookies'), legal, any: `${home} ${legal}` };
   const pageOf = (kind) => pages.find((p) => p.kind === kind && !p.sameAs) || null;
+  // Legal pages served as PDF are not read: what they contain is unknown, not missing.
+  const pdfKinds = new Set(allPages.filter((p) => p.pdf).map((p) => p.kind));
   const links = (ev.html?.links || []).map((l) => ({ text: (l.text || '').toLowerCase(), href: safeDecode(l.href || '').toLowerCase(), raw: l }));
   const siteHost = safeUrl(ev.home?.finalUrl)?.hostname || ev.host || '';
   const siteLinks = links.filter((l) => {
     const u = safeUrl(l.raw.href || '');
-    return u && /^https?:$/.test(u.protocol) && sameSite(u.hostname, siteHost);
+    return u && /^https?:$/.test(u.protocol) && sameBrand(u.hostname, siteHost);
   });
   const pageAt = (href) => allPages.find((p) => p.url === href && !p.sameAs) || null;
   const checks = Object.fromEntries((result.compliance?.checks || []).map((c) => [c.key, c]));
@@ -60,6 +62,7 @@ export function buildContext(result) {
     texts,
     pageOf,
     pageAt,
+    pdfKinds,
     links,
     siteLinks,
     checks,

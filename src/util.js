@@ -61,6 +61,24 @@ export function sameSite(host, targetHost) {
   return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
 }
 
+/** The brand label of a host: "doctolib" for www.doctolib.fr, "example" for shop.example.co.uk. */
+export function brandOf(host) {
+  const labels = apexOf(host).split('.');
+  if (labels.length < 2) return labels[0] || '';
+  return labels.length >= 3 && labels.at(-2).length <= 3 ? labels.at(-3) : labels.at(-2);
+}
+
+/**
+ * The same site, or another domain of the same brand: legal texts are often hosted apart (doctolib.fr links to
+ * doctolib.legal, inpost.pl to terms.inpost-group.com). Short brand labels are not trusted: "abc" is in too many hosts.
+ */
+export function sameBrand(host, targetHost) {
+  if (sameSite(host, targetHost)) return true;
+  const brand = brandOf(targetHost);
+  if (brand.length < 4) return false;
+  return apexOf(host).split('.').slice(0, -1).some((l) => l === brand || l.startsWith(`${brand}-`));
+}
+
 export function isLocalHost(host) {
   return /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0)$/i.test(host);
 }
@@ -135,8 +153,38 @@ function stripTags(s) {
   return out + s.slice(i);
 }
 
+/** Cloudflare Email Address Obfuscation: the first byte is the key, every following byte is XORed with it. */
+function cfDecode(hex) {
+  if (!/^(?:[0-9a-f]{2}){4,}$/i.test(hex)) return null;
+  const key = parseInt(hex.slice(0, 2), 16);
+  const bytes = new Uint8Array(hex.length / 2 - 1);
+  for (let i = 2; i < hex.length; i += 2) bytes[i / 2 - 1] = parseInt(hex.slice(i, i + 2), 16) ^ key;
+  const s = new TextDecoder().decode(bytes);
+  return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(s) ? s : null;
+}
+
+/**
+ * Put back e-mail addresses hidden by Cloudflare ("[email protected]" in the page, the address XOR-encoded in
+ * data-cfemail or in a /cdn-cgi/l/email-protection#... link). A visitor's browser decodes them with a script; a
+ * passive check that does not would report a missing e-mail address on every site with the feature on.
+ */
+export function decodeCfEmails(html) {
+  const s = String(html);
+  if (!s.includes('cfemail') && !s.includes('email-protection')) return s;
+  return s
+    .replace(/<(span|a)\b([^>]*)\bdata-cfemail\s*=\s*["']?([0-9a-f]+)["']?[^>]*>[\s\S]{0,300}?<\/\1>/gi, (m, tag, attrs, hex) => {
+      const e = cfDecode(hex);
+      if (!e) return m;
+      return tag.toLowerCase() === 'a' ? `<a href="mailto:${e}">${e}</a>` : e;
+    })
+    .replace(/(href\s*=\s*["']?)[^"'>\s]*\/cdn-cgi\/l\/email-protection#([0-9a-f]+)/gi, (m, pre, hex) => {
+      const e = cfDecode(hex);
+      return e ? `${pre}mailto:${e}` : m;
+    });
+}
+
 export function htmlToText(html) {
-  let s = String(html);
+  let s = decodeCfEmails(html);
   for (const tag of ['script', 'style', 'noscript', '!--']) s = stripBlocks(s, tag);
   return stripControl(decodeEntities(stripTags(s)))
     .replace(/\s+/g, ' ')

@@ -1,4 +1,4 @@
-import { parseAttrs, htmlToText, decodeEntities, safeUrl } from './util.js';
+import { parseAttrs, htmlToText, decodeEntities, safeUrl, decodeCfEmails } from './util.js';
 
 /** `<!doctype html>` after optional leading whitespace and comments. Linear scan (the regex version was exponential). */
 function hasDoctype(html) {
@@ -153,6 +153,7 @@ export function parseHtml(html, baseUrl) {
     wordCount: 0,
     clientRendered: false,
   };
+  html = decodeCfEmails(html);
   let base = baseUrl;
   const baseTag = first(tags(html, ['base']));
   if (baseTag) {

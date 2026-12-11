@@ -50,7 +50,9 @@ export function selectRules({ jurisdictions, siteTypes, include = [] }) {
   const leads = top && (!next || top.points === undefined || next.points === undefined || top.points > next.points);
   for (const j of strong.length ? strong : include.length || !leads ? [] : [top]) codes.add(j.code);
   const sets = [];
-  if (jurisdictions.eu || jurisdictions.global || [...codes].some((c) => EU_MEMBERS.includes(c))) sets.push({ code: 'EU', name: 'European Union', rules: EU });
+  // The EU checklist applies to an EU country, to the global baseline, and when only weak signals exist (an en-US tag
+  // on an Estonian company's site is not proof that the EU is out of scope).
+  if (jurisdictions.eu || jurisdictions.global || !strong.length || [...codes].some((c) => EU_MEMBERS.includes(c))) sets.push({ code: 'EU', name: 'European Union', rules: EU });
   for (const code of codes) {
     if (mods[code]) sets.push({ code, name: code, rules: mods[code] });
     if (code === 'US') {
@@ -58,9 +60,11 @@ export function selectRules({ jurisdictions, siteTypes, include = [] }) {
       sets.push({ code: 'US-STATES', name: NAMES['US-STATES'], rules: mods['US-STATES'] });
     }
   }
-  if (jurisdictions.global && !codes.size) {
-    for (const code of ['GB', 'US', 'US-CA']) if (!sets.some((s) => s.code === code)) sets.push({ code, name: NAMES[code] || code, rules: mods[code] });
-  }
-  for (const t of siteTypes) if (SITE_TYPES[t]) sets.push({ code: `type:${t}`, name: SITE_TYPE_NAMES[t], rules: SITE_TYPES[t], type: t });
+  // With no country signals no national law is guessed: a US company was getting FAILs from the UK module (Companies
+  // House, ICO). The note on `jurisdictions` tells the user to add --include.
+  // The shop, SaaS and fintech checklists cite EU law (CRD, DSA, CCD2): they apply with the EU set only, not to a
+  // UK-only bank or a US-only SaaS.
+  const euSet = sets.some((s) => s.code === 'EU');
+  for (const t of euSet ? siteTypes : []) if (SITE_TYPES[t]) sets.push({ code: `type:${t}`, name: SITE_TYPE_NAMES[t], rules: SITE_TYPES[t], type: t });
   return sets;
 }

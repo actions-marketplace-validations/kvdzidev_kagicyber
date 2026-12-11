@@ -18,13 +18,14 @@ export const FORMS = [
   { name: 'S.r.l. / S.p.A.', re: /\bS\.r\.l\.|\bS\.p\.A\./u },
   { name: 'S.L.', re: /\bS\.L\.U?\b/u },
   { name: 'B.V. / N.V.', re: /\b[BN]\.V\./u },
-  { name: 'Ltd / LLC / Inc.', re: /\bLtd\b|\bLLC\b|\bInc\./u },
+  { name: 'Ltd / LLC / Inc.', re: /\bLtd\b|\bLTD\b|\bLimited\b|\bLLC\b|\bInc\.|\bINC\./u },
   { name: 's.r.o. / a.s.', re: /\bs\.r\.o\.|(?<![A-Za-z.])a\.s\.(?![A-Za-z.])/u },
   // Bare "AS" (Norway, Estonia) is left out: "AS IS" and "SUCH AS" in upper-case disclaimers would match.
   { name: 'AB / Oy / ApS / A/S', re: /(?<=\p{L} )(AB|Oyj?|ApS|A\/S)(?![\p{L}\d])/u },
   { name: 'ЕООД / ООД / АД', re: /(?<![\p{L}])(ЕООД|ООД|ЕАД|АД)(?![\p{L}])/u },
   { name: 'Α.Ε. / Ι.Κ.Ε. / Ε.Π.Ε.', re: /(?<![\p{L}])(Α\.Ε\.|Ι\.Κ\.Ε\.|Ε\.Π\.Ε\.|ΑΕ|ΙΚΕ|ΕΠΕ)(?![\p{L}])/u },
   { name: 'd.o.o. / d.d.', re: /\bd\.o\.o\.|(?<![A-Za-z.])d\.d\.(?![A-Za-z.])/u },
+  { name: 'OÜ / UAB / SIA', re: /(?<![\p{L}])(OÜ|UAB|SIA)(?![\p{L}])/u },
 ];
 
 /** Service providers a site typically names in its legal texts: their legal form is not the operator's. */

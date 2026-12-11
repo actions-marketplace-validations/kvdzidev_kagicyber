@@ -1,5 +1,5 @@
 import { Fetcher } from './http.js';
-import { collect, normalizeTarget } from './collect.js';
+import { collect, normalizeTarget, classifyLink } from './collect.js';
 import { browserConsentTest } from './browser.js';
 import { runSecurityChecks, assignIds } from './checks/security.js';
 import { runComplianceChecks, detectSiteTypes, bundleStrings } from './checks/compliance.js';
@@ -88,7 +88,7 @@ export async function audit(target, opts = {}) {
   const jurisdictions = detectJurisdictions(ev);
   const pj = penaltyJurisdiction(jurisdictions, opts.country);
   const findings = assignIds([...runSecurityChecks(ev), ...extra]);
-  const { checks, inventory } = runComplianceChecks(ev, types, { tech });
+  const { checks, inventory } = runComplianceChecks(ev, types, { tech, jurisdictions });
   const seo = runSeoChecks(ev, { tech });
   const host = ev.host;
   for (const c of checks) {
@@ -286,7 +286,8 @@ function slimEvidence(ev) {
       hreflang: ev.html.hreflang,
       canonical: ev.html.canonical,
       headings: ev.html.headings.slice(0, 60),
-      links: ev.html.links.slice(0, 400),
+      // The first 400 links, plus every legal or consent link after them: on a large shop the footer comes last.
+      links: [...ev.html.links.slice(0, 400), ...ev.html.links.slice(400).filter((l) => classifyLink(l).length || /cookie|consent|einstellung|zgod|ustawienia|préférences|privacy/i.test(`${l.text} ${l.href}`)).slice(0, 200)],
       // Named buttons only (aria-label, title or id, or a consent-related class): the law checks look for consent controls.
       buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls)).slice(0, 100),
       scripts: ev.html.scripts.map((s) => ({ src: s.src, gated: s.gated, integrity: !!s.integrity })),

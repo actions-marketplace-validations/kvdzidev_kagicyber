@@ -33,10 +33,17 @@ function snippet(text, re) {
 /** Evaluate one rule against the context. Returns { status, evidence }. */
 export function evaluateRule(rule, ctx) {
   const c = rule.check;
-  const miss = (evidence) => ({ status: rule.missing, evidence });
+  // When the page a rule reads (or, for "any", one of the legal pages) is a PDF, a missing item may be in it.
+  const pdf = ctx.pdfKinds?.size && ['text', 'count'].includes(c.type) ? (c.where === 'any' || !c.where ? [...ctx.pdfKinds].find((k) => ['imprint', 'privacy', 'terms'].includes(k)) :ctx.pdfKinds.has(c.where) ? c.where : null) : null;
+  const miss = (evidence) => (pdf ?{ status: 'manual', evidence: `${evidence} The ${pdf} page is a PDF, which was not read: check it there.` } : { status: rule.missing, evidence });
   switch (c.type) {
     case 'link': {
       const kws = c.keywords.map((k) => k.toLowerCase());
+      // A control to withdraw cookie consent is needed only where consent is asked for something.
+      const inv = ctx.inventory;
+      if (c.orCmp && !(inv.trackers || []).length && !(inv.dynamicTrackers || []).length && !(inv.embeds || []).length && !(inv.consentManagers || []).length && !(ctx.browser?.trackerRequests || []).length && !(ctx.browser?.trackerCookies || []).length) {
+        return { status: 'na', evidence: 'No trackers, embeds or consent manager detected: no cookie consent to withdraw.' };
+      }
       // Same-site links only: a link to another company's legal notice is not this site's.
       const hit = ctx.siteLinks.find((l) => kws.some((k) => l.text.includes(k) || l.href.includes(k.replace(/\s+/g, '-')) || l.href.includes(k)));
       if (hit) {

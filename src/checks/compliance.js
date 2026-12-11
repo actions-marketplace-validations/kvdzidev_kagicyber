@@ -1,15 +1,16 @@
 import { TRACKERS, PRIVACY_FRIENDLY_ANALYTICS, TRACKER_COOKIES, CMPS, EMBEDS, FORM_PROCESSORS } from '../knowledge.js';
 import { parseSetCookie } from './security.js';
-import { safeUrl, uniq, truncate } from '../util.js';
+import { safeUrl, uniq, truncate, sameSite } from '../util.js';
 import { siteLanguage, pageLang, unsupportedLang, langNote } from '../law/lang.js';
+import { checkIds } from '../ids.js';
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const MOJIBAKE = /Ä[…\u0085\u0099\u0087\u008d]|Å[›¼‚ºž›„]|Ã[©¡³¼¶¤±§ª]|â€[™œ“”\u009d\u0093\u0094]|Ĺ[›‚ş]|Ä‡|Ä™/g;
 const rx = (s) => new RegExp(s, 'iu');
 
-const ACCEPT = /\b(accept all|accept cookies|allow all|zaakceptuj|akceptuj|akceptuję|zgadzam się|alle akzeptieren|akzeptieren|tout accepter|j'accepte|aceptar|accetta|alles accepteren)/giu;
+const ACCEPT = /\b(accept all|accept cookies|allow all|allow cookies|got it|i agree|agree and (close|continue)|ok, got it|zaakceptuj|akceptuj|akceptuję|zgadzam się|alle akzeptieren|akzeptieren|tout accepter|j'accepte|aceptar|accetta|alles accepteren)/giu;
 const REJECT = /(reject|decline|deny|only necessary|necessary only|essential only|odrzuć|odrzucam|tylko niezbędne|tylko wymagane|ablehnen|nur notwendige|refuser|continuer sans accepter|rechazar|rifiuta|weigeren)/iu;
-const REVIEWS = /\b(opinie|opinia klient|testimonials?|customer reviews|reviews|recenzje|bewertungen|kundenstimmen|avis clients|témoignages|reseñas|testimonios|recensioni|referenzen)\b/iu;
+const REVIEWS = /\b(opinie|opinia klient|testimonials?|customer reviews|product reviews|\d[\d,.]* reviews|recenzje|bewertungen|kundenstimmen|avis clients|témoignages|reseñas|testimonios|recensioni|referenzen)\b/iu;
 const PLACEHOLDER_NEAR_REVIEWS = /(poglądow\w*|do podmiany|lorem ipsum|placeholder (reviews?|testimonials?)|(reviews?|testimonials?) placeholder|sample (reviews?|testimonials?)|dummy (reviews?|testimonials?)|przykładow\w* opini\w*|beispielbewertung)/iu;
 const REVIEW_VERIFIED = /(weryfik|zweryfik|verified|verifiziert|geprüft|vérifié|verificad|verificat|geverifieerd)/iu;
 const AI_DISCLOSURE = /(you are (chatting|talking) (with|to) (an )?(ai|artificial|bot|virtual)|rozmawiasz z (ai|botem|asystentem)|sztuczn\w+ inteligencj|ki-assistent|assistant virtuel|asistente virtual|assistente virtuale|ai assistant)/iu;
@@ -43,6 +44,10 @@ export function findAddress(text) {
     if (m[1] && /^\S+\s+\p{Ll}/u.test(m[1]) && !/^(ul\.|ulica|al\.|aleja|os\.)\s/i.test(m[1])) continue;
     // Postcodes need their capitals: "2000px wide" is not "1012 AB Amsterdam", "12345 users" is not "10115 Berlin".
     if (/^\d{4}\s?\p{Ll}/u.test(s) || /^(\d{2}-\d{3}|\d{5})\s+\p{Ll}/u.test(s) || (!m[1] && /^\p{Ll}/u.test(s))) continue;
+    // A Dutch postcode has two capital letters ("1012 AB"), a US state code too ("CA 94404"): "2026 In this" and
+    // "in 12345" are a year and prose.
+    if (/^\d{4}\s?\p{L}{2}\s/u.test(s) && !/^\d{4}\s?[A-Z]{2}\s/.test(s)) continue;
+    if (/^\p{L}{2}\s\d{5}/u.test(s) && !/^[A-Z]{2}\s\d{5}/.test(s)) continue;
     return m;
   }
   return null;
@@ -52,10 +57,12 @@ export const REG_ID = rx(
 );
 
 export const PRIVACY_GROUPS = [
-  ['controller identity', 'controller|administrator(em)? (danych|jest)|administratorem|verantwortlich|responsable du traitement|titular del tratamiento|titolare del trattamento|verwerkingsverantwoordelijke|responsável pelo tratamento'],
+  // A policy that names a company and defines it as "we" ("Replit, Inc. ("Replit", "we")", "X Ltd ("we", "us")")
+  // identifies the controller without using the word.
+  ['controller identity', 'controller|\\b(inc|llc|ltd|limited|plc|gmbh|ag|sas|sarl|s\\.a|b\\.v|n\\.v|s\\.r\\.l|s\\.l|sp\\. z o\\.o)\\.?,?(?![\\p{L}])[^()]{0,160}\\(\\s*(hereinafter\\s+)?(referred to as\\s+)?["“”„\'«]|(operated|provided|run|owned) by [^.]{0,80}\\b(inc|llc|ltd|limited|plc|gmbh)\\b|administrator(em)? (danych|jest)|administratorem|verantwortlich|responsable du traitement|titular del tratamiento|titolare del trattamento|verwerkingsverantwoordelijke|responsável pelo tratamento'],
   ['purposes', 'purpose|cel(u|ach|em|e)? przetwarzania|w celu|cele i podstawy|zweck|finalit|propósito|finalidad|\\bdoel|finalidade'],
-  ['legal basis', 'legal basis|lawful basis|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
-  ['retention', 'retention|retain|stored for|kept for|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação'],
+  ['legal basis', 'legal bas(is|es)|lawful bas(is|es)|legitimate interests?|art(icle|\\.)? ?6 ?\\(1\\)|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
+  ['retention', 'retention|retain|stored for|kept for|how long (we|do we|will we) (keep|store|hold)|(keep|store|hold) [^.]{0,60}\\bfor (up to )?\\d+ (years?|months?|days)|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação'],
   // Rights are written many ways: "right of access", "Your rights: access, rectification, erasure", "rights of the data subject".
   ['data-subject rights', '(right|prawo) (of |to |do )?(access|dostępu)|your rights|rights of (the )?data subjects?|data[- ]subject rights|rectification|right to (erasure|be forgotten|object|data portability)|data portability|przysługuje (Pani|Panu|Państwu|Ci) prawo|prawa osób|prawo do (sprostowania|usunięcia|przenoszenia|sprzeciwu|ograniczenia)|auskunft|ihre rechte|betroffenenrechte|recht auf (berichtigung|löschung)|droit d.accès|vos droits|droit de rectification|derecho de acceso|sus derechos|derechos arco|derecho de (rectificación|supresión)|diritto di accesso|i tuoi diritti|diritti dell.interessato|recht op inzage|uw rechten|direito de acesso|seus direitos|direitos do titular'],
   ['complaint to a supervisory authority', 'supervisory authority|\\bUODO\\b|PUODO|Urzęd(u|em) Ochrony Danych|skarg|aufsichtsbehörde|beschwerde|\\bCNIL\\b|réclamation|\\bAEPD\\b|reclamación|\\bGarante\\b|reclamo|Autoriteit Persoonsgegevens|\\bICO\\b|complaint'],
@@ -71,7 +78,14 @@ export function inventory(ev, bundleText = '') {
     if (!trackers.some((x) => x.name === t.name)) trackers.push({ name: t.name, host: t.host, where, gated });
     else if (!gated) trackers.find((x) => x.name === t.name).gated = false;
   };
+  // The audited company's own scripts are not a third-party tracker (posthog.com loading its own files).
+  const own = (src) => {
+    const u = safeUrl(src, `https://${ev.host}/`);
+    return !!u && sameSite(u.hostname, ev.host);
+  };
+  const ownTracker = (t) => sameSite(t.host.split('/')[0], ev.host || '');
   for (const s of h.scripts) {
+    if (s.src && own(s.src)) continue;
     const t = TRACKERS.find((x) => s.src.includes(x.host));
     if (t) add(t, truncate(s.src, 100), s.gated);
   }
@@ -85,7 +99,7 @@ export function inventory(ev, bundleText = '') {
     if (t) add(t, truncate(i.src, 100), i.deferred);
   }
   const rawBundles = (ev.scripts || []).map((s) => s.body || '').join('\n');
-  const dynamicTrackers = TRACKERS.filter((t) => rawBundles.includes(t.host) && !trackers.some((x) => x.name === t.name)).map((t) => t.name);
+  const dynamicTrackers = uniq(TRACKERS.filter((t) => !ownTracker(t) && rawBundles.includes(t.host) && !trackers.some((x) => x.name === t.name)).map((t) => t.name));
   const privacyFriendly = uniq(h.scripts.map((s) => safeUrl(s.src)?.hostname).filter((x) => x && PRIVACY_FRIENDLY_ANALYTICS.some((p) => x.endsWith(p))));
   // Consent platforms are recognised from markup and code only (tags, attributes, script code),
   // never from visible text: a blog post that mentions "Usercentrics" is not a consent banner.
@@ -102,8 +116,45 @@ export function inventory(ev, bundleText = '') {
   for (const p of FORM_PROCESSORS) if (p.re.test(rawBundles) && !processors.includes(p.name)) processors.push(p.name);
   const firstResponseCookies = (ev.home.setCookies || []).map(parseSetCookie);
   const trackerCookies = firstResponseCookies.filter((c) => TRACKER_COOKIES.some((re) => re.test(c.name)));
-  const customBanner = findBanner(`${ev.html.text}\n${bundleText}`);
+  const customBanner = findBanner(`${ev.html.text}\n${bundleText}`) || findSharedBanner(ev.pages || []);
   return { trackers, dynamicTrackers, privacyFriendly, cmps, consentModeDenied, embeds, googleFonts, processors, firstResponseCookies, trackerCookies, customBanner };
+}
+
+/**
+ * A banner the server renders into the subpages but not into the homepage's HTML (the homepage is a client-side app)
+ * shows up as the same block of text on several pages. Only text shared by two pages counts: that is site chrome,
+ * not a policy sentence such as "you can accept cookies in your browser".
+ */
+function findSharedBanner(pages) {
+  const texts = pages.map((p) => p.text || '').filter((t) => t.length > 200);
+  for (const [i, t] of texts.entries()) {
+    for (const m of t.matchAll(ACCEPT)) {
+      // The longest block before the button that another page repeats word for word, and that is about cookies.
+      for (const len of [300, 200, 140, 90]) {
+        const snippet = t.slice(Math.max(0, m.index - len), m.index + m[0].length);
+        if (!/cookie|ciasteczk|zgod|consent|datenschutz/i.test(snippet)) break;
+        if (!texts.some((o, j) => j !== i && o.includes(snippet))) continue;
+        const r = snippet.match(REJECT);
+        return { accept: m[0], reject: r ? r[0] : null, shared: true };
+      }
+    }
+  }
+  return null;
+}
+
+/** Whether a privacy policy names the company behind a tracker ("Meta Pixel" is named by "Facebook" or "Meta"). */
+const TRACKER_VENDOR = [
+  [/^Google/, /\bgoogle\b/i],
+  [/^Meta/, /\b(meta|facebook|instagram)\b/i],
+  [/^Microsoft/, /\b(microsoft|clarity|bing)\b/i],
+  [/^X \(Twitter\)/, /\b(twitter|x corp)\b/i],
+  [/^Segment/, /\b(segment|twilio)\b/i],
+];
+export function trackerNamed(name, text) {
+  const v = TRACKER_VENDOR.find(([re]) => re.test(name));
+  if (v) return v[1].test(text);
+  const word = name.split(/[\s/(]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${word}\\b`, 'i').test(text);
 }
 
 function findBanner(text) {
@@ -165,6 +216,10 @@ export function detectSiteTypes(ev) {
   found('shop', true, /add[- ]to[- ](cart|basket|bag)|do koszyka|dodaj do koszyka|in den warenkorb|ajouter au panier|añadir al carrito|aggiungi al carrello|in winkelwagen/, `${text} ${linkTexts}`);
   const cart = hrefHit(/\/(cart|basket|koszyk|warenkorb|panier|carrito|carrello|winkelwagen)(\/|\?|#|$)/);
   if (cart) signals.shop.push({ strong: true, why: `cart link ${cart.replace(/^https?:\/\/[^/]+/, '')}` });
+  // A cart control without an href (a button, or a link whose URL is set by script) named by its text or aria-label.
+  const CART_NAME = /^(cart|basket|shopping (cart|bag)|koszyk|warenkorb|panier|carrito|carrello|winkelwagen|varukorg|kurv|ostoskori|košík)\b/;
+  const cartControl = (ev.html.buttons || []).find((b) => CART_NAME.test((b.label || b.text || '').trim().toLowerCase())) || (/aria-label\s*=\s*["'](warenkorb|koszyk|panier|carrito|carrello|winkelwagen|shopping cart|cart|basket)["']/.test(markup) && { label: 'cart control' });
+  if (!cart && cartControl) signals.shop.push({ strong: true, why: `cart control "${(cartControl.label || cartControl.text || '').slice(0, 30)}"` });
   // Platform code, not platform names: an agency writing about Magento or WooCommerce is not running a shop.
   found('shop', true, /cdn\.shopify\.com|\bvar prestashop\s*=|mage\/cookies|\/static\/version\d+\/frontend\/|shoper\.pl\/|idosell\.com\/|wc-ajax=add_to_cart|add_to_cart_button/, markup, 'shop platform in the page code');
   found('shop', false, /"@type"\s*:\s*"product"[\s\S]{0,600}"offers"/, markup, 'Product schema with offers');
@@ -197,7 +252,7 @@ export function detectSiteTypes(ev) {
  * Core EU compliance checks (C-01 to C-14). Country rules, the extended EU checklist and
  * site-type checklists run afterwards in src/law and fold their national legal basis into these rows.
  */
-export function runComplianceChecks(ev, types, { tech = [] } = {}) {
+export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null } = {}) {
   const bundleText = ev.bundleText || '';
   const inv = inventory(ev, bundleText);
   const b = ev.browser?.ran ? ev.browser : null;
@@ -234,11 +289,21 @@ export function runComplianceChecks(ev, types, { tech = [] } = {}) {
     const id = allText.match(REG_ID);
     const imprint = pages.imprint || ev.linksByKind?.imprint?.[0];
     const found = [id && `registration/tax ID ("${truncate(id[0], 28)}")`, addr && `address ("${truncate(addr[0], 40)}")`, hasEmail && 'e-mail'].filter(Boolean);
-    const missing = [!addr && 'a geographic address', !hasEmail && 'an e-mail address', !id && 'a registration or VAT number (required where the business is registered or VAT-registered)'].filter(Boolean);
+    // The e-Commerce Directive binds providers established in the EEA: a clearly non-EU operator (a US LLC) is not
+    // asked for an EU register or VAT number here; its own country's rules apply.
+    const top = jurisdictions?.list?.[0];
+    const nonEu = top && top.confidence !== 'low' && !top.eu && !(jurisdictions.list || []).some((j) => j.eu && j.confidence !== 'low');
+    const missing = [!addr && 'a geographic address', !hasEmail && 'an e-mail address', !id && !nonEu && 'a registration or VAT number (required where the business is registered or VAT-registered)'].filter(Boolean);
     const where = imprint ? ` Legal notice: ${truncate(imprint.url || imprint.href, 60)}.` : '';
+    // A number with a wrong check digit is a typo: the number shown does not identify the business.
+    const badIds = checkIds(allText).filter((x) => !x.valid);
+    const idNote = badIds.length ? ` ${badIds.map((x) => `${x.type} ${x.value}`).join(', ')} fails the check-digit test (a typo?).` : '';
     // Client-rendered pages can hide the address or e-mail from the HTML: not seeing them there is not proof.
-    const status = !missing.length ? 'pass' : addr && hasEmail ? 'partial' : spa && !b ? 'manual' : 'fail';
-    out.push(check('C-01', 'operator-identity', 'Operator identity: geographic address, e-mail, registration/VAT number', 3, status, `${found.length ? `Found: ${found.join(', ')}.` : 'No operator details found.'}${missing.length ? ` Missing: ${missing.join(', ')}.` : ''}${where}${status === 'manual' ? ' The page is rendered by JavaScript: run with --browser.' : ''}`, 'Directive 2000/31/EC art. 5(1)(a)-(c), and (d) and (g) where applicable; Directive (EU) 2017/1132 art. 26 (company websites); national law (e.g. § 5 DDG, art. 5 ust. 2 UŚUDE)', 'Publish the full business name as registered, a street address and an e-mail address, plus the register and VAT numbers if the business has them, in the footer or on a legal-notice page.'));
+    // The legal notice served as a PDF is not read: what is missing may be in it.
+    const pdfImprint = (ev.pages || []).some((p) => p.kind === 'imprint' && p.pdf);
+    const status = !missing.length && !badIds.length ? 'pass' : pdfImprint && !badIds.length ? 'manual' : addr && hasEmail ? 'partial' : spa && !b ? 'manual' : 'fail';
+    const manualWhy = pdfImprint ? ' The legal notice is a PDF, which was not read: check it there.' : ' The page is rendered by JavaScript: run with --browser.';
+    out.push(check('C-01', 'operator-identity', 'Operator identity: geographic address, e-mail, registration/VAT number', 3, status, `${found.length ? `Found: ${found.join(', ')}.` : 'No operator details found.'}${missing.length ? ` Missing: ${missing.join(', ')}.` : ''}${idNote}${where}${status === 'manual' ? manualWhy : ''}`, 'Directive 2000/31/EC art. 5(1)(a)-(c), and (d) and (g) where applicable; Directive (EU) 2017/1132 art. 26 (company websites); national law (e.g. § 5 DDG, art. 5 ust. 2 UŚUDE)', 'Publish the full business name as registered, a street address and an e-mail address, plus the register and VAT numbers if the business has them, in the footer or on a legal-notice page.'));
   }
 
   // C-02 privacy policy linked
@@ -289,7 +354,10 @@ export function runComplianceChecks(ev, types, { tech = [] } = {}) {
       for (const [label, p] of PRIVACY_GROUPS) (rx(p).test(privacyText) ? found : missing).push(label);
       const processorsNotNamed = inv.processors.filter((p) => !privacyText.toLowerCase().includes(p.toLowerCase().split(' ')[0]));
       const status = found.length >= 7 ? 'pass' : found.length >= 4 ? 'partial' : 'fail';
-      const note = processorsNotNamed.length ? ` Not named: ${processorsNotNamed.join(', ')}.` : '';
+      // Trackers the site loads that the policy never names. GDPR art. 13(1)(e) allows "categories of recipients",
+      // so this is a note, not a lower status: a policy that says "analytics providers" may still be complete.
+      const trackersNotNamed = uniq([...inv.trackers.map((t) => t.name), ...inv.dynamicTrackers]).filter((name) => !trackerNamed(name, privacyText));
+      const note = `${processorsNotNamed.length ? ` Not named: ${processorsNotNamed.join(', ')}.` : ''}${trackersNotNamed.length ? ` Trackers in use that the policy does not name (fine if it lists the category, e.g. "analytics providers"): ${trackersNotNamed.slice(0, 6).join(', ')}.` : ''}`;
       out.push(check('C-04', 'privacy-content', title, 3, processorsNotNamed.length && status === 'pass' ? 'partial' : status, `${found.length}/${PRIVACY_GROUPS.length} elements found (source: ${privacySource})${missing.length ? `; missing: ${missing.join(', ')}` : ''}.${note}`, 'GDPR art. 13(1)(a)-(f), 13(2)(a)-(f)', 'Name the controller with address, each purpose with its legal basis (and the legitimate interest where used), recipients (incl. hosting, form and analytics providers), transfers outside the EEA with the safeguard, retention, all rights and the right to complain to the supervisory authority.'));
     }
   }
@@ -297,7 +365,9 @@ export function runComplianceChecks(ev, types, { tech = [] } = {}) {
   // C-05 forms
   {
     const title = 'Forms explain how data is used (notice at collection)';
-    const dataForms = ev.html.forms.filter((f) => f.hasEmail || /textarea|tel|name/i.test(f.innerHtml || ''));
+    // Forms that collect personal data: an e-mail, a phone, a message or a person's name. Not a search box or a
+    // parcel-tracking field (every input has a name= attribute, so "name" alone means nothing).
+    const dataForms = ev.html.forms.filter((f) => f.hasEmail || /<textarea\b|type\s*=\s*["']?tel\b|name\s*=\s*["']?(first_?|last_?|full_?|your-?)?name\b|autocomplete\s*=\s*["']?(name|given-name|family-name|tel)\b/i.test(f.innerHtml || ''));
     const unlisted = inv.processors.filter((p) => privacyText && !privacyText.toLowerCase().includes(p.toLowerCase().split(' ')[0]));
     if (!dataForms.length && !inv.processors.length) out.push(check('C-05', 'form-notice', title, 2, 'na', 'No data-collection forms found.', 'GDPR art. 13', ''));
     else if (!dataForms.length) {
@@ -342,11 +412,15 @@ export function runComplianceChecks(ev, types, { tech = [] } = {}) {
     } else if (inv.customBanner) {
       out.push(
         inv.customBanner.reject
-          ? check('C-06', 'consent-mechanism', title, 3, 'pass', `Custom consent banner in the site code with "${inv.customBanner.accept}" and "${inv.customBanner.reject}". Run with --browser to confirm it shows.`, basis, 'Check that both buttons have the same visual weight.')
+          ? check('C-06', 'consent-mechanism', title, 3, 'pass', `Custom consent banner ${inv.customBanner.shared ? "on the site's pages" : 'in the site code'} with "${inv.customBanner.accept}" and "${inv.customBanner.reject}". Run with --browser to confirm it shows.`, basis, 'Check that both buttons have the same visual weight.')
           : check('C-06', 'consent-mechanism', title, 3, 'partial', `Custom consent banner with "${inv.customBanner.accept}" but no reject wording found.`, basis, 'Add "Reject all" on the first layer.')
       );
     } else if (otherLang) {
       out.push(check('C-06', 'consent-mechanism', title, 3, 'manual', `Trackers/embeds present (${[...htmlTrackers.map((t) => t.name), ...inv.dynamicTrackers, ...inv.embeds.map((e) => e.name)].slice(0, 4).join(', ')}) and no known consent platform in the code; a custom banner in ${lang} cannot be recognised by the keyword checks. Run with --browser or check manually.`, basis, 'Make sure non-essential scripts wait for opt-in and the banner offers a way to refuse.'));
+    } else if (!htmlTrackers.length && !inv.embeds.length && !inv.trackerCookies.length) {
+      // Trackers only in the JavaScript bundles: the same script that injects them usually renders the banner too,
+      // and only a browser can see it (C-07 says the same for the trackers).
+      out.push(check('C-06', 'consent-mechanism', title, 3, 'manual', `${inv.dynamicTrackers.slice(0, 4).join(', ')} is injected by the site's JavaScript and no banner is in the HTML; a banner rendered by the same JavaScript cannot be seen without a browser. Run with --browser or check manually.`, basis, 'Make sure non-essential scripts wait for opt-in and the first layer offers "Reject all".'));
     } else {
       out.push(check('C-06', 'consent-mechanism', title, 3, 'fail', `Trackers/embeds present (${[...htmlTrackers.map((t) => t.name), ...inv.dynamicTrackers, ...inv.embeds.map((e) => e.name)].slice(0, 4).join(', ')}) but no consent banner detected.`, basis, 'Add a consent banner that blocks non-essential scripts until opt-in.'));
     }

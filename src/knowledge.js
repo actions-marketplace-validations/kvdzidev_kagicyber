@@ -120,6 +120,7 @@ export const LEGAL_KEYWORDS = {
 
 export const COMMON_LEGAL_PATHS = {
   privacy: ['/privacy', '/privacy-policy', '/polityka-prywatnosci', '/datenschutz'],
+  terms: ['/terms', '/terms-of-service', '/regulamin', '/agb'],
 };
 
 export const LIB_BANNERS = [
