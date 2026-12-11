@@ -2,11 +2,41 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
-## [1.1.2] - 2026-12-10
+## [1.1.2] - 2026-12-12
 
-Fixes for false positives reported from a real audit (a Polish operator on a multilingual Astro site). Rules version 2026.12.2.
+An accuracy pass. Two user reports (a Polish operator on a multilingual Astro site, a US SaaS shown UK rules) were followed by a check of every FAIL and PARTIAL on 12 real sites in the US, UK, Poland, Germany, France and Estonia; each false result was traced to its cause and fixed, with a regression test. Rules version 2026.12.2.
 
-### Fixed
+### Jurisdiction
+- With no country signals no national law is guessed: a US company was getting FAILs from the UK module (Companies House, ICO). The EU/GDPR baseline applies and the note says to add `--include`.
+- A US postal address ("Foster City, CA 94404") with a US corporate form ("Replit, Inc.") identifies a US operator; an Estonian OÜ and registry code identify Estonia.
+- Addresses and company forms of others no longer decide the country: a German shop's policy that lists "Google LLC, Mountain View, CA" stays German, a US company with a German subsidiary ("PostHog GmbH") stays American, and "InPost Italia S.r.l." in a list of documents does not add Italian law.
+- A long hreflang list (Stripe has dozens of markets) is not counted; "US$" is no longer read as Singapore dollars; a homepage that redirected to a market path (/en-pl/) does not make its prices and region tag the operator's country.
+- The EU checklist applies when only weak signals exist; the shop, SaaS and fintech checklists, which cite EU law (CRD, DSA, CCD2), apply only together with it (not to a UK-only bank).
+- C-01 does not ask a clearly non-EU operator for an EU register or VAT number (the e-Commerce Directive binds EEA providers).
+
+### Reading the right pages
+- Legal pages hosted on another domain of the same brand are read (doctolib.fr links to doctolib.legal, inpost.pl to terms.inpost-group.com).
+- Links are ranked: "Privacy" or /privacy beats a marketing page titled "Privacy-focused web analytics", and a cookie or privacy settings page is never taken for the policy. When the first candidate fails or is empty, the next two are tried; /terms is guessed like /privacy when no link is found.
+- Short keywords match whole words only: "rodo" inside "międzynarodowe" is not a privacy link.
+- Legal pages are read up to 300,000 characters (was 60,000): the complaint right, GPC statement and contact e-mails sit at the end of long policies.
+- Legal and consent links after the first 400 links are kept: a large shop's Impressum and "Cookie-Einstellungen" links are in the footer.
+- A legal page served as PDF is not read; rows that depend on it are MANUAL instead of FAIL.
+- E-mail addresses hidden by Cloudflare (`[email protected]`) are decoded.
+- A link that only opens a dialog ("#") is not fetched as a page.
+
+### Checks
+- C-01 validates the check digits of a Polish NIP and REGON, a French SIREN/SIRET, an Italian Partita IVA and a German USt-IdNr: a typo is reported. A valid number is well-formed, not proof that it is registered.
+- C-04 and EU-A2: a policy that defines "X, Inc." or "X Ltd" as "we" names the controller; "legal bases", "legitimate interests", "how long we keep", standard data protection clauses and binding corporate rules are recognised, and the German "Drittländer" and "Angemessenheitsbeschluss".
+- C-04 lists trackers in use that the policy does not name (a note, since GDPR art. 13(1)(e) allows categories of recipients).
+- C-06: a banner with "Got it" is recognised, also when the server renders it into the subpages but not the homepage; trackers injected only by JavaScript give MANUAL (run with --browser), as C-07 already did.
+- EU-A3e is N/A when no trackers, embeds or consent manager are present.
+- C-05 counts forms that collect an e-mail, phone, message or a person's name, not a search box or a parcel-tracking field.
+- Shop detection recognises a cart control without a link (aria-label "Warenkorb").
+- The audited company's own scripts are not third-party trackers (posthog.com loading its own files).
+- Narrower triggers: "token" alone (AI usage billing) no longer triggers the MiCA row, nor "marketplace" plus "search" the ranking-transparency row, nor "reviews" (a code-review product) the consumer-reviews rows, nor "authorized by" the licensed-activity row.
+- CalOPPA rows show the Unfair Competition Law penalty (Bus. & Prof. Code §17206), not CCPA amounts.
+
+### From the first report
 - C-04 and EU-A2d recognise rights written as a list ("Your rights: access, rectification, erasure...") and the usual headings in eight languages ("Ihre Rechte", "vos droits", "przysługuje Pani/Panu prawo").
 - EU-A3e accepts a persistent consent button named only by `aria-label` or `title`, or with an id such as `cc-reopen`; the banner's own "Manage settings" button does not count.
 - WooCommerce, PrestaShop, Magento and EmailJS are detected from their code (plugin paths, script variables), not from their names in the page text: an agency writing about WooCommerce is not running it. The same applies to the shop site-type signals.
