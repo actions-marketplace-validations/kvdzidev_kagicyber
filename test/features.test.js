@@ -44,6 +44,30 @@ test('fetcher: 429 with Retry-After is retried once', async () => {
   srv.close();
 });
 
+test('fetcher: a second 429 is retried after a longer pause, a third is returned', async () => {
+  let n = 0;
+  const srv = http.createServer((req, res) => {
+    n++;
+    if (req.url === '/always' || n <= 2) {
+      res.writeHead(429);
+      return res.end();
+    }
+    res.end('fine');
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const t0 = Date.now();
+  const r = await new Fetcher({ delayMs: 0 }).get(`${base}/`);
+  assert.equal(r.status, 200);
+  assert.equal(n, 3);
+  assert.ok(Date.now() - t0 >= 4500, 'paused about 1 s, then 4 s');
+  n = 0;
+  const r2 = await new Fetcher({ delayMs: 0 }).get(`${base}/always`);
+  assert.equal(r2.status, 429);
+  assert.equal(n, 3);
+  srv.close();
+});
+
 test('fetcher: per-host concurrency cap holds', async () => {
   let active = 0;
   let peak = 0;

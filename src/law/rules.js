@@ -47,7 +47,9 @@ export function selectRules({ jurisdictions, siteTypes, include = [] }) {
   const ranked = jurisdictions.list || [];
   const strong = ranked.filter((j) => j.confidence !== 'low');
   const [top, next] = ranked;
-  const leads = top && (!next || top.points === undefined || next.points === undefined || top.points > next.points);
+  // One point (an en-US tag, which templates ship by default; one phone prefix) is never enough on its own: a Toronto
+  // pizzeria with lang="en-US" is not under US state law.
+  const leads = top && (top.points === undefined || top.points >= 2) && (!next || top.points === undefined || next.points === undefined || top.points > next.points);
   for (const j of strong.length ? strong : include.length || !leads ? [] : [top]) codes.add(j.code);
   const sets = [];
   // The EU checklist applies to an EU country, to the global baseline, and when only weak signals exist (an en-US tag

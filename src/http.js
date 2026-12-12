@@ -8,7 +8,7 @@ export const USER_AGENT = `Mozilla/5.0 (compatible; kagicyber/${VERSION}; +https
 
 /**
  * Request profiles. Requests run in parallel up to `perHost`, paced to `rps` per host with a
- * little jitter. A 429/503 pauses the host (Retry-After honoured) and the request is retried once.
+ * little jitter. A 429/503 pauses the host (Retry-After honoured) and the request is retried up to twice.
  */
 export const PROFILES = {
   quiet: { perHost: 1, rps: 2, jitter: 0.3, timeoutMs: 15000, maxRequests: 90 },
@@ -106,12 +106,19 @@ export class Fetcher {
       } finally {
         state.active--;
       }
-      if ((res.status === 429 || res.status === 503) && attempt === 0) {
-        const wait = retryAfterMs(res.headers['retry-after']);
+      // Twice: the second pause is at least 4 s, since a 1-second pause did not lift thomann.de's rate limit.
+      if ((res.status === 429 || res.status === 503) && attempt < 2) {
+        const wait = Math.max(retryAfterMs(res.headers['retry-after']) ?? 0, attempt ? 4000 : 0);
         if (wait !== null && wait <= MAX_BACKOFF_MS) {
           state.pausedUntil = Date.now() + wait;
           continue;
         }
+      }
+      // Some servers answer a burst of requests with "200 OK" and a blank HTML body. Pause the host and read the page
+      // again, up to twice.
+      if (attempt < 2 && blankHtml(res, opts)) {
+        state.pausedUntil = Date.now() + BLANK_RETRY_MS * (attempt + 1);
+        continue;
       }
       return res;
     }
@@ -261,6 +268,15 @@ export function explainNetworkError(code) {
   if (CERT_ERRORS.has(code)) return 'the TLS certificate could not be verified';
   if (/^EBLOCKED|blocked non-public address/.test(code || '')) return 'the address is private or reserved, which this audit does not connect to';
   return null;
+}
+
+const BLANK_RETRY_MS = 1500;
+
+/** A GET that returned 200 with an HTML content type and nothing but whitespace in the body. */
+export function blankHtml(res, opts = {}) {
+  if ((opts.method || 'GET') !== 'GET' || res.status !== 200) return false;
+  if (!/text\/html/i.test(res.headers?.['content-type'] || '')) return false;
+  return typeof res.body === 'string' && res.body.trim() === '';
 }
 
 /** Retry-After in ms (seconds or HTTP date); null means "do not retry"; missing header = 1 s. */

@@ -97,7 +97,7 @@ const S = {
 const WITHDRAWAL_FUNCTION = ['vertrag widerrufen', 'widerruf bestätigen', 'widerruf erklären', 'widerrufsbutton'];
 
 export const PL = [
-  R('PL-01', 'Regulamin świadczenia usług drogą elektroniczną published', 3, 'Art. 8 ust. 1 pkt 1-2 UŚUDE (t.j. Dz.U. 2024 poz. 1513 ze zm.)', link('regulamin'),
+  R('PL-01', 'Regulamin świadczenia usług drogą elektroniczną published', 3, 'Art. 8 ust. 1 pkt 1-2 UŚUDE (t.j. Dz.U. 2024 poz. 1513 ze zm.)', link('regulamin', 'warunki korzystania', 'warunki świadczenia', 'ogólne warunki', 'owu'),
     'Publish terms of electronic services (regulamin), required for any e-service (account, shop, newsletter, contact or booking form, comments). Make them available free of charge before the contract is concluded, in a form that can be downloaded and stored: provisions not made available do not bind the user (art. 8 ust. 2). Link them in the footer.',
     { source: S.usude, checked: CHECKED, note: 'A static business-card site with no e-service should be PARTIAL, not FAIL: the scan cannot tell whether a contact form or account exists, so review a FAIL on such a site manually.' }),
   R('PL-02', 'Regulamin covers the complaint procedure', 2, 'Art. 8 ust. 3 pkt 4 UŚUDE; for consumers art. 12 ust. 1 pkt 8 and art. 7a ustawy o prawach konsumenta (t.j. Dz.U. 2026 poz. 1244)', text('reklamac|tryb(u)? postępowania reklamacyjnego', 'terms'),
@@ -110,7 +110,7 @@ export const PL = [
     plRegistry('KRS[:\\s.]*(nr|numer)?[:\\s.]*\\d{10}[\\s\\S]{0,300}?s(ą|a)d\\p{L}*\\s+rej(on|estr)|s(ą|a)d\\p{L}*\\s+rej(on|estr)[\\s\\S]{0,300}?KRS[:\\s.]*(nr|numer)?[:\\s.]*\\d{10}'),
     'Companies in the KRS (sp. z o.o., S.A., partnerships, foundations): show the 10-digit KRS number together with the registry court (e.g. "Sąd Rejonowy ... Wydział Gospodarczy KRS"); the word "KRS" alone is not enough. Sole traders are in CEIDG, not the KRS: the NIP identifies them and no KRS number applies. REGON is not required on the website.',
     { source: [S.ksh, S.upk], checked: CHECKED, note: 'A sole trader running a shop should show its CEIDG data (PARTIAL when missing); the engine reports sole traders as N/A here.' }),
-  R('PL-05', 'Share capital stated (sp. z o.o. / S.A.)', 2, 'Art. 206 § 1 pkt 4 KSH (sp. z o.o.; for a company formed in S24, until contributions are paid, the information that they have not been paid); art. 374 § 1 pkt 4 KSH (S.A.: share capital and the amount paid up)', text('kapita(ł|łem|łu|l) zakładow|kapitał zakładowy'),
+  R('PL-05', 'Share capital stated (sp. z o.o. / S.A.)', 2, 'Art. 206 § 1 pkt 4 KSH (sp. z o.o.; for a company formed in S24, until contributions are paid, the information that they have not been paid); art. 374 § 1 pkt 4 KSH (S.A.: share capital and the amount paid up)', text('kapita\\p{L}* zakładow\\p{L}*|kapitał zakładowy'),
     'A sp. z o.o. or S.A. must state its share capital on every company website, not only a shop (an S.A. also how much has been paid up). This applies to the operator\'s own form only, not to companies the site names (payment operators, couriers, software providers).',
     { entity: 'capital', source: S.ksh, checked: CHECKED, note: 'S.A.: check manually that the paid-up amount is also stated. Art. 206 § 1 pkt 5 / art. 374 § 1 pkt 5 KSH (group of companies) is not checked automatically.' }),
   R('PL-06', 'Cookies: opt-in before non-essential storage', 3, 'Art. 399 ust. 1-3 ustawy z 12.07.2024 Prawo komunikacji elektronicznej (Dz.U. 2024 poz. 1221), od 10.11.2024', signal('trackers-before-consent'),
@@ -121,7 +121,7 @@ export const PL = [
   R('PL-08', 'Complaint to the President of UODO mentioned', 2, 'Art. 13 ust. 2 lit. d and art. 14 ust. 2 lit. e RODO', text('UODO|Prezes(a)? Urzędu Ochrony Danych', 'privacy'),
     'Name the President of UODO as the supervisory authority for complaints.', { missing: 'partial', note: 'GDPR requires the right to lodge a complaint with a supervisory authority, not the authority\'s name: a notice that mentions the right without naming UODO is PARTIAL, not FAIL.' }),
   R('PL-09', 'Omnibus: lowest price of the last 30 days next to promotions', 3, 'Art. 4 ust. 2 ustawy z 9.05.2014 o informowaniu o cenach towarów i usług (t.j. Dz.U. 2023 poz. 168)',
-    text('najniższa cena z (ostatnich )?30 dni|najnizsza cena z (ostatnich )?30 dni|najniższa cena (w ciągu|z) 30'), 'Show "Najniższa cena z 30 dni przed obniżką" next to each promotional price.',
+    text('najni(ż|z)sza cena( z (ostatnich )?30 dni| (w ciągu|z) 30| przed obniżk|[^.]{0,80}cena regularna)'), 'Show "Najniższa cena z 30 dni przed obniżką" next to each promotional price.',
     {
       applies: 'shop', trigger: P.discount, source: [S.ceny, S.dozik10, S.dozik9], checked: CHECKED,
       note: 'UOKiK decisions of 31.12.2025 (announced 12-14.01.2026, not final): Zalando SE, DOZIK 10/2025, PLN 30,945,000 for two practices, of which PLN 15,143,000 for not showing the lowest price of the 30 days before a reduction (PLN 15,802,000 for misleading "Okazje"); Whaleco Technology Ltd (Temu), DOZIK-9/2025, about PLN 5.91M.',
@@ -146,11 +146,11 @@ export const PL = [
 export const DE = [
   R('DE-01', 'Impressum easily recognisable, directly reachable and permanently available', 3, '§ 5 Abs. 1 DDG (Digitale-Dienste-Gesetz)', link('impressum'),
     'Add an "Impressum" link in the footer of every page, easily recognisable and directly reachable.', { source: S.ddg5, checked: CHECKED, note: 'Purely private, non-commercial sites are not covered by § 5 DDG.' }),
-  R('DE-02', 'Register court and number', 2, '§ 5 Abs. 1 Nr. 4 DDG', text('Amtsgericht|Registergericht|\\b(HR[AB]|VR|PR|GnR)\\s?\\d+', 'legal'),
+  R('DE-02', 'Register court and number', 2, '§ 5 Abs. 1 Nr. 4 DDG', text('Amtsgericht|Registergericht|Regist(er|ration|ry) court|Commercial regist(er|ry)|\\b(HR[AB]|VR|PR|GnR)\\s?\\d+', 'legal'),
     'State the register court and the register number (HRB/HRA, VR, PR or GnR).', { trigger: '(?c)\\bGmbH\\b|\\bAG\\b|\\bUG\\b|\\bKG\\b|\\bOHG\\b|\\be\\.K\\.|\\be\\.V\\.|\\bPartG\\b|\\beG\\b', source: S.ddg5, checked: CHECKED }),
   R('DE-03', 'USt-IdNr. or Wirtschafts-Identifikationsnummer shown', 2, '§ 5 Abs. 1 Nr. 6 DDG (USt-IdNr. or Wirtschafts-Identifikationsnummer, if one exists)', text('USt-?Id(Nr|\\.-Nr)?|Umsatzsteuer-Identifikationsnummer|Wirtschafts-Identifikationsnummer|W-IdNr|\\bDE\\s?\\d{9}\\b'),
     'Show the VAT ID (USt-IdNr.) or the Wirtschafts-Identifikationsnummer if one has been issued.', { missing: 'partial', source: S.ddg5, checked: CHECKED }),
-  R('DE-04', 'Authorised representatives named', 2, '§ 5 Abs. 1 Nr. 1 DDG', text('(?c)(Geschäftsführ\\w*|[Vv]ertreten durch|Vertretungsberechtigt\\w*|Vorstand|Inhaber\\w*)[:\\s]+(Herr |Frau |Dr\\. )?\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+', 'legal'), 'Name the managing directors / authorised representatives.',
+  R('DE-04', 'Authorised representatives named', 2, '§ 5 Abs. 1 Nr. 1 DDG', text('(?c)(Geschäftsführ\\w*|[Vv]ertreten durch|Vertretungsberechtigt\\w*|Vorstand|Inhaber\\w*|Managing [Dd]irectors?|[Rr]epresented by|Board of Management|Executive Board|CEO)[:\\s]+(Herr |Frau |Dr\\. |Mr\\.? |Ms\\.? )?\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+', 'legal'), 'Name the managing directors / authorised representatives.',
     { trigger: '(?c)\\bGmbH\\b|\\bAG\\b|\\bUG\\b|\\bKG\\b|\\bOHG\\b|\\be\\.K\\.|\\be\\.V\\.|\\bPartG\\b|\\beG\\b', source: S.ddg5, checked: CHECKED }),
   R('DE-05', 'Cookies: consent per § 25 TDDDG', 3, '§ 25 Abs. 1 TDDDG', signal('trackers-before-consent'), 'Obtain consent before storing or accessing non-essential information on the device.', { source: S.tddg28, checked: CHECKED }),
   R('DE-06', 'Privacy notice in the language of the target users (German for German-language sites)', 2, 'Art. 12 Abs. 1 DSGVO (clear and plain language; no statute requiring German was found)', lang('de', 'privacy'),
@@ -175,11 +175,11 @@ export const DE = [
 export const AT = [
   R('AT-01', 'Impressum (§ 5 ECG) and Offenlegung (§ 25 MedienG)', 3, '§ 5 Abs. 1 ECG; § 25 Abs. 1, 2, 5 MedienG (every website, private ones included)', link('impressum', 'offenlegung'),
     'Publish an Impressum including the Offenlegung under § 25 MedienG.', { source: [S.ecg, S.medienG25], checked: CHECKED, note: 'Small websites may give the simplified Offenlegung of § 25 Abs. 5 MedienG.' }),
-  R('AT-02', 'Firma, Rechtsform, Sitz, Firmenbuchnummer and Firmenbuchgericht', 2, '§ 14 Abs. 1 UGB; § 5 Abs. 1 Z 4 ECG', text('\\bFN\\s?\\d{5,6}\\s?[a-z]\\b|Firmenbuch'),
-    'State the company name, legal form, registered office, company register number (FN) and register court.', { trigger: '\\bGmbH\\b|\\bAG\\b|\\bKG\\b|\\bOG\\b|\\be\\.U\\.', source: [S.ugb14, S.ecg], checked: CHECKED }),
-  R('AT-03', 'UID-Nummer', 2, '§ 5 Abs. 1 Z 7 ECG', text('\\bATU\\d{8}\\b|\\bUID\\b'), 'Show the UID (VAT) number if one has been issued.', { missing: 'partial', source: S.ecg, checked: CHECKED }),
+  R('AT-02', 'Firma, Rechtsform, Sitz, Firmenbuchnummer and Firmenbuchgericht', 2, '§ 14 Abs. 1 UGB; § 5 Abs. 1 Z 4 ECG', text('\\bFN\\s?\\d{5,6}\\s?[a-z]\\b|Firmenbuch|Compan(y|ies) regist(er|ry)|Commercial regist(er|ry)'),
+    'State the company name, legal form, registered office, company register number (FN) and register court.', { trigger: '(?c)\\bGmbH\\b|\\bAG\\b|\\bKG\\b|\\bOG\\b|\\be\\.U\\.', source: [S.ugb14, S.ecg], checked: CHECKED }),
+  R('AT-03', 'UID-Nummer', 2, '§ 5 Abs. 1 Z 7 ECG', text('\\bATU\\s?\\d{8}\\b'), 'Show the UID (VAT) number if one has been issued.', { missing: 'partial', source: S.ecg, checked: CHECKED }),
   R('AT-04', 'Cookies consent', 3, '§ 165 Abs. 3 TKG 2021', signal('trackers-before-consent'), 'Collect consent before non-essential cookies.', { source: S.tkg165, checked: CHECKED }),
-  R('AT-05', 'Chamber / supervisory authority', 1, '§ 5 Abs. 1 Z 5 (supervisory authority) and Z 6 (chamber, professional title, professional rules) ECG', text('Wirtschaftskammer|\\bWKO\\b|Aufsichtsbehörde|Gewerbebehörde|Bezirkshauptmannschaft|Magistrat'),
+  R('AT-05', 'Chamber / supervisory authority', 1, '§ 5 Abs. 1 Z 5 (supervisory authority) and Z 6 (chamber, professional title, professional rules) ECG', text('Wirtschaftskammer|\\bWKO\\b|Aufsichtsbehörde|Gewerbebehörde|Bezirkshauptmannschaft|Magistrat', 'imprint'),
     'Name the competent supervisory authority and, where applicable, the chamber membership, professional title and professional rules.', { missing: 'partial', source: S.ecg, checked: CHECKED }),
   R('AT-06', 'Withdrawal function "Vertrag widerrufen" leading to "Widerruf bestätigen"', 3, '§ 13a FAGG (BGBl. I Nr. 59/2026), from 1 Oct 2026 for contracts concluded after 30 Sep 2026', link(...WITHDRAWAL_FUNCTION),
     'Add a "Vertrag widerrufen" function leading to a "Widerruf bestätigen" step for consumer contracts concluded online.',
@@ -190,12 +190,12 @@ export const FR = [
   R('FR-01', 'Publisher identification (mentions légales)', 3, 'LCEN art. 1-1 I (inserted by loi 2024-449 art. 48; formerly art. 6 III-1); penalty art. 1-2', link('mentions légales', 'mentions legales', 'mentions-legales'),
     'Publish the publisher identification ("Mentions légales") and keep it directly accessible from every page.',
     { missing: 'partial', source: S.lcen, checked: CHECKED, note: 'The law requires the data to be accessible, not a page with this title: the data itself is checked by FR-02 to FR-05. Non-professional publishers may give only the host (art. 1-1 II).' }),
-  R('FR-02', 'RCS / SIREN number', 2, 'LCEN art. 1-1 I 1°-2°; Code de commerce R123-237 (1°, 2° and last paragraph: website)', text('\\bRCS\\b|\\bSIREN\\b|\\bSIRET\\b|\\bRM\\b|\\bRNE\\b'), 'Show the RCS (or RM / RNE) registration and SIREN.',
+  R('FR-02', 'RCS / SIREN number', 2, 'LCEN art. 1-1 I 1°-2°; Code de commerce R123-237 (1°, 2° and last paragraph: website)', text('\\bRCS\\b|\\bSIREN\\b|\\bSIRET\\b|\\bRM\\b|\\bRNE\\b|Registre du commerce|Trade and Companies Regist(er|ry)'), 'Show the RCS (or RM / RNE) registration and SIREN.',
     { source: [S.lcen, S.r123237], checked: CHECKED }),
-  R('FR-03', 'Share capital', 1, 'LCEN art. 1-1 I 2° (capital social)', text('capital (social )?de'), 'State the share capital of the company.', { trigger: '\\bSAS\\b|\\bSARL\\b|\\bSA\\b|\\bSASU\\b|\\bEURL\\b', source: S.lcen, checked: CHECKED }),
-  R('FR-04', 'Directeur de la publication', 2, 'LCEN art. 1-1 I 3°', text('directeur de (la )?publication|responsable de (la )?publication'), 'Name the publication director.',
+  R('FR-03', 'Share capital', 1, 'LCEN art. 1-1 I 2° (capital social)', text('capital( social)?\\s*(de|:)?\\s*\\d|capital social|au capital de|share capital (of )?(EUR|euros?|€)?\\s?\\d'), 'State the share capital of the company.', { trigger: '(?c)\\bSASU?\\b|\\bSARL\\b|\\bEURL\\b|\\bS\\.?A\\.?(?![\\p{L}])|[Ss]oci\u00e9t\u00e9 (anonyme|par actions simplifi\u00e9e|\u00e0 responsabilit\u00e9 limit\u00e9e)|simplified stock corporation', source: S.lcen, checked: CHECKED }),
+  R('FR-04', 'Directeur de la publication', 2, 'LCEN art. 1-1 I 3°', text('direct(eur|rice) de (la )?publication|responsable (de )?(la )?publication|director of (the )?publication|publication director|publishing director'), 'Name the publication director.',
     { source: S.lcen, checked: CHECKED, note: 'Not applicable to non-professional publishers (art. 1-1 II).' }),
-  R('FR-05', 'Hosting provider name, address and phone number', 2, 'LCEN art. 1-1 I 4°', text('hébergeur|hébergé par|hebergeur|hébergement'), 'Name the hosting provider with its address and phone number.', { source: S.lcen, checked: CHECKED }),
+  R('FR-05', 'Hosting provider name, address and phone number', 2, 'LCEN art. 1-1 I 4°', text('hébergeur|hébergé par|hebergeur|hébergement|hosting provider|hosted by|hosting company'), 'Name the hosting provider with its address and phone number.', { source: S.lcen, checked: CHECKED }),
   R('FR-06', 'Refusing cookies as easy as accepting (CNIL)', 3, 'Loi 78-17 art. 82; CNIL délibérations 2020-091 (guidelines) and 2020-092 (recommendation) of 17.09.2020', browserReject(),
     'Offer "Tout refuser" on the first layer with the same prominence as "Tout accepter".',
     {
@@ -214,7 +214,7 @@ export const FR = [
 ];
 
 export const IT = [
-  R('IT-01', 'Partita IVA on the homepage', 3, 'Art. 35 c. 1 DPR 633/1972 ("nella home-page dell\'eventuale sito web")', text('P\\.?\\s?IVA|Partita IVA', 'home'), 'Show the Partita IVA on the homepage (usually the footer).',
+  R('IT-01', 'Partita IVA on the homepage', 3, 'Art. 35 c. 1 DPR 633/1972 ("nella home-page dell\'eventuale sito web")', text('(P\\.?\\s?IVA|Partita IVA|P\\.\\s?I\\.|C\\.F\\. e P\\.\\s?IVA)[\\s:.]*(IT)?\\s?\\d{11}', 'home'), 'Show the Partita IVA on the homepage (usually the footer).',
     // Text read in a mirror of the official text: https://www.brocardi.it/testo-unico-iva/titolo-ii/art35.html
     { note: 'Applies to operators registered for VAT in Italy, not to every Italian-language site.' }),
   R('IT-02', 'Cookie banner: an X that closes it without consent, or "Rifiuta"', 3, 'D.Lgs. 196/2003 art. 122; Garante, Linee guida cookie 10.06.2021 (doc. web 9677876) §7.1',
@@ -225,9 +225,10 @@ export const IT = [
     { kind: 'guidance', source: S.garante, checked: CHECKED, note: 'A floating CMP icon alone is PARTIAL, not a pass.' }),
   R('IT-04', 'Privacy notice in Italian (when targeting Italy)', 2, 'GDPR art. 12(1) (clear and plain language)', lang('it', 'privacy'), 'Provide the privacy notice in Italian.', { missing: 'partial', source: S.gdpr }),
   R('IT-05', 'Registro delle imprese (office and number) and paid-up capital', 1, 'Art. 2250 c.c.: registered office, register office and number, paid-up share capital; the REA number is not required',
-    text('Registro (delle )?Imprese|(n\\.|numero|nr\\.?) (di )?iscrizione|capitale sociale|\\bREA\\b'), 'State the registered office, the Registro delle imprese office and number and, for companies, the paid-up share capital.',
+    text('Registro (delle )?Imprese|(n\\.|numero|nr\\.?) (di )?iscrizione|capitale sociale|\\bREA\\b|Compan(y|ies) Regist(er|ry)|Register of Companies|share capital'), 'State the registered office, the Registro delle imprese office and number and, for companies, the paid-up share capital.',
     // Secondary source only: https://www.fisco7.it/2013/09/corrispondenza-e-siti-web-quali-indicazioni-obbligatorie/
-    { missing: 'partial', verify: true }),
+    // Art. 2250 binds companies: a ditta individuale is not asked for a capital or a register office.
+    { missing: 'partial', verify: true, trigger: '(?c)\\bS\\.r\\.l\\.|\\bS\\.p\\.A\\.|\\bS\\.a\\.s\\.|\\bS\\.n\\.c\\.|\\bS\\.R\\.L\\.|\\bS\\.P\\.A\\.|\\bSRL\\b|\\bSPA\\b|\\bS\\.r\\.l\\.s\\.' }),
 ];
 
 export const ES = [
@@ -235,7 +236,7 @@ export const ES = [
     // LSSI read in a copy of the BOE consolidated text: https://www.dominios.es/sites/dominios/files/files/%5B5%5D%20BOE-A-2002-13758-consolidado.pdf
     { missing: 'partial', note: 'The law requires the data, not a page with this title: the data is checked by ES-02 and ES-03.' }),
   R('ES-02', 'NIF / CIF shown', 2, 'LSSI-CE art. 10.1.e)', text('(?c)\\bNIF\\b|\\bCIF\\b|\\bNIE\\b|N\\.I\\.F|\\b[ABCDEFGHJNPQRSUVW]-?\\d{7}[0-9A-J]\\b'), 'Show the NIF/CIF (or NIE).'),
-  R('ES-03', 'Registro Mercantil data', 1, 'LSSI-CE art. 10.1.b)', text('Registro Mercantil|\\bTomo\\b|\\bFolio\\b|\\bHoja\\b'), 'State the Registro Mercantil entry (tomo, folio, hoja).',
+  R('ES-03', 'Registro Mercantil data', 1, 'LSSI-CE art. 10.1.b)', text('Registro Mercantil|\\bTomo\\b|\\bFolio\\b|\\bHoja\\b|(Commercial|Mercantile) Regist(er|ry)'), 'State the Registro Mercantil entry (tomo, folio, hoja).',
     { missing: 'partial', trigger: '(?c)\\bS\\.\\s?L\\.|\\bS\\.\\s?A\\.|\\bSLU?\\b|\\bSAU?\\b|Sociedad (Limitada|Anónima)' }),
   R('ES-04', '"Rechazar" on the first layer (AEPD)', 3, 'LSSI-CE art. 22.2; AEPD Guía sobre el uso de las cookies (July 2023; applies from 11 Jan 2024 at the latest)', browserReject(),
     'Offer "Rechazar todo" on the first layer with equal prominence.', { kind: 'guidance', source: S.aepd, checked: CHECKED, note: 'Enforced AEPD position. The AEPD accepts a paid alternative to consent.' }),
@@ -254,14 +255,14 @@ export const ES = [
 export const NL = [
   R('NL-01', 'No cookie wall', 2, 'Telecommunicatiewet art. 11.7a; AVG art. 4(11), 7(4); AP and EDPB guidance', manual('Check that the site remains usable when cookies are refused.'), 'Do not block access when cookies are refused.',
     { kind: 'guidance', verify: true, source: S.acm }),
-  R('NL-02', 'KvK number shown', 2, 'Handelsregisterbesluit 2008 art. 49; BW art. 3:15d (verify)', text('\\bKvK\\b|Kamer van Koophandel'), 'Show the KvK registration number.', { missing: 'partial', verify: true }),
+  R('NL-02', 'KvK number shown', 2, 'Handelsregisterbesluit 2008 art. 49; BW art. 3:15d (verify)', text('\\bKvK\\b|Kamer van Koophandel|Chamber of Commerce'), 'Show the KvK registration number.', { missing: 'partial', verify: true }),
   R('NL-03', 'BTW number', 1, 'Directive 2000/31/EC art. 5(1)(g); BW art. 3:15d (verify)', text('\\bBTW\\b|\\bNL\\d{9}B\\d{2}\\b'), 'Show the BTW (VAT) number.', { missing: 'partial', verify: true, source: S.eCommerceDir }),
   R('NL-04', 'Consent before tracking', 3, 'Telecommunicatiewet art. 11.7a', signal('trackers-before-consent'), 'Obtain consent before tracking cookies.', { verify: true, source: S.acm }),
 ];
 
 export const BE = [
   R('BE-01', 'Consent before non-essential cookies', 3, 'Art. 129 Law of 13.06.2005 / art. 10/2 Law of 30.07.2018 (verify)', signal('trackers-before-consent'), 'Obtain consent before non-essential cookies.', { verify: true, source: S.gba }),
-  R('BE-02', 'Enterprise number (KBO/BCE)', 2, 'Code of Economic Law art. III.25; Code of Companies and Associations art. 2:20 (verify)', text('\\bKBO\\b|\\bBCE\\b|ondernemingsnummer|numéro d\'entreprise|\\bBE\\s?0\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}'), 'Show the enterprise number.',
+  R('BE-02', 'Enterprise number (KBO/BCE)', 2, 'Code of Economic Law art. III.25; Code of Companies and Associations art. 2:20 (verify)', text('\\bKBO\\b|\\bBCE\\b|ondernemingsnummer|numéro d\'entreprise|\\bBE\\s?0\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}|(?<![\\d.])0\\d{3}\\.\\d{3}\\.\\d{3}(?![\\d.])'), 'Show the enterprise number.',
     { missing: 'partial', verify: true }),
   R('BE-03', 'Age of digital consent 13 handled', 1, 'Art. 7 Law of 30.07.2018; GDPR art. 8', manual('If children may use the service, check parental-consent flow below 13.'), 'Collect parental consent below 13.', { applies: 'saas', verify: true }),
   R('BE-04', 'Language of the region (FR/NL/DE)', 1, 'Language legislation for consumer information (no specific provision identified yet)', manual('Check the consumer-facing languages match the targeted region.'), 'Provide information in the language of the consumer\'s region.',
@@ -272,7 +273,8 @@ export const IE = [
   R('IE-01', 'Consent before cookies', 3, 'S.I. 336/2011 reg. 5(3)-(4)', signal('trackers-before-consent'), 'Obtain consent before non-essential cookies.', { source: S.ieSi336, checked: CHECKED }),
   R('IE-02', 'Name, legal form, place of registration, number and registered office', 2, 'Companies Act 2014 s. 151(2), (4)',
     count({ groups: [['company number', '(\\bCRO\\b|Companies Registration Office|company (no\\.?|number)|registered (in Ireland|number))[\\s:#.]*\\d{5,6}'], ['registered office', 'registered office']] }),
-    'Show the company name, legal form, place of registration, CRO number and registered office.', { source: S.ieS151, checked: CHECKED }),
+    // s. 151 binds companies: a sole trader or partnership has no CRO number.
+    'Show the company name, legal form, place of registration, CRO number and registered office.', { source: S.ieS151, checked: CHECKED, trigger: '(?c)\\bLtd\\b|\\bLimited\\b|\\bLIMITED\\b|\\bDAC\\b|\\bCLG\\b|\\bPLC\\b|\\bplc\\b|\\bTeoranta\\b|\\bUC\\b' }),
   R('IE-03', 'Marketing e-mail consent (criminal offence)', 2, 'S.I. 336/2011 reg. 13(1), (11), (12) (each message is a separate offence, reg. 13(13)(b))', manual('Check newsletter sign-up for opt-in consent and unsubscribe.'),
     'Use opt-in consent and an unsubscribe link in every message.', { trigger: P.newsletter, source: S.ieSi336, checked: CHECKED }),
   R('IE-04', 'Paid-up share capital when share capital is mentioned', 1, 'Companies Act 2014 s. 151(3)-(4)', text('paid[- ]up'), 'If the website mentions the share capital, state the paid-up share capital.',
@@ -287,7 +289,7 @@ export const PT = [
 
 export const CZ = [
   R('CZ-01', 'Name, registered office, register entry and IČO', 2, '§ 435 odst. 1 zákona č. 89/2012 Sb. (občanský zákoník); § 7 zákona č. 90/2012 Sb. (ZOK)',
-    count({ groups: [['IČO', '\\bIČO?\\b|\\bIČ:|identifikační číslo'], ['register entry', 'obchodním rejstříku|spisová značka|oddíl|vložk']] }),
+    count({ groups: [['IČO', '(?<![\\p{L}])IČO?:?\\s*\\d{8}|identifikační číslo'], ['register entry', 'obchodním rejstříku|spisová značka|oddíl|vložk']] }),
     'Show the company name, registered office, register entry (court, oddíl, vložka) and IČO.'),
   // § 435 OZ read in a secondary source: https://www.mesec.cz/zakony/obcansky-zakonik-2014/f4580257/ (official text: https://www.zakonyprolidi.cz/cs/2012-89)
   R('CZ-02', 'Strict opt-in for cookies', 3, '§ 89 odst. 3 zákona č. 127/2005 Sb. (o elektronických komunikacích), since 1 Jan 2022', signal('trackers-before-consent'), 'Obtain opt-in before non-essential cookies.', { source: S.uoou, checked: CHECKED }),
@@ -457,13 +459,14 @@ export function euGeneric(code) {
 
 export const GB = [
   R('GB-01', 'Company name, number, part of the UK where registered and registered office', 3, 'Company, Limited Liability Partnership and Business (Names and Trading Disclosures) Regulations 2015 (SI 2015/17) regs 24(2), 25(1)-(3); offence reg 28',
-    text('(company (no\\.?|number|registration( number)?)|registered (in England( and Wales)?|in Scotland|in Northern Ireland|number))[\\s:#.]*(SC|NI|OC)?\\d{6,8}'),
+    text('(company (no\\.?|number|registration( number)?)|registered (in England( and Wales)?|in Scotland|in Northern Ireland|number)|\\breg(istration|istered)?\\.? ?(no\\.?|number))[\\s:#.]*(SC|NI|OC)?\\d{6,8}'),
     'Show the registered name, company number, part of the UK where it is registered and the registered office; if share capital is mentioned, state it as paid-up.',
     { trigger: '(?c)\\bLtd\\b|\\bLTD\\b|\\bLimited\\b|\\bLIMITED\\b|\\bPLC\\b|\\bplc\\b|\\bLLP\\b', source: S.gbSi2015, checked: CHECKED, note: 'Companies and LLPs only; not applicable to sole traders.' }),
   R('GB-02', 'Advertising cookies need opt-in', 3, 'PECR reg. 6 and Sch. A1 paras 4-7 (Data (Use and Access) Act 2025 s. 112, Sch. 12; from 5 Feb 2026)', signal('trackers-before-consent'),
     'Advertising cookies still need opt-in; first-party analytics may use the new exemption only with clear information and a simple, free way to object.',
     { source: [S.gbPecrA1, S.gbSi2026], checked: CHECKED, note: 'Analytics-only sites may qualify for the DUAA exemption (Sch. A1 para 5): review manually.' }),
-  R('GB-03', 'Privacy notice names the ICO for complaints', 2, 'UK GDPR art. 13(2)(d)', text('\\bICO\\b|Information Commissioner', 'privacy'), 'Name the ICO as the supervisory authority.'),
+  // UK GDPR requires the right to complain to the supervisory authority, not its name: naming the ICO is guidance.
+  R('GB-03', 'Privacy notice names the ICO for complaints', 2, 'UK GDPR art. 13(2)(d)', text(['\\bICO\\b|Information Commissioner', '(complain|complaint)[^.]{0,120}(supervisory|data protection) authority|(supervisory|data protection) authority[^.]{0,120}complain'], 'privacy'), 'Name the ICO as the supervisory authority.', { missing: 'partial' }),
   R('GB-04', '14-day cancellation right explained', 2, 'Consumer Contracts Regulations 2013 regs 29-31 and Schedules 2-3', count({ groups: [['14 days', '14 days|fourteen days'], ['cancel', 'cancel']] }), 'Explain the 14-day cancellation right and the model form.',
     { applies: 'shop', source: S.gbCcr29, checked: CHECKED }),
   R('GB-05', 'No drip pricing (total price shown upfront)', 2, 'DMCCA 2024 s. 230(2)(b), (4), (9) (from 6 Apr 2025)', manual('Check that mandatory fees are included in the first price shown, not added in the basket.'), 'Include all mandatory fees in the headline price.',

@@ -1,7 +1,8 @@
 import { parseHtml } from './html.js';
 import { tlsInfo, acceptsLegacyTls, mailDns } from './net.js';
-import { LEGAL_KEYWORDS, COMMON_LEGAL_PATHS } from './knowledge.js';
-import { apexOf, sameSite, sameBrand, isLocalHost, safeUrl, htmlToText, uniq } from './util.js';
+import { LEGAL_KEYWORDS, COMMON_LEGAL_PATHS, SHOPIFY_LEGAL_PATHS } from './knowledge.js';
+import { apexOf, sameSite, sameBrand, isLocalHost, safeUrl, htmlToText, uniq, privacyQuality } from './util.js';
+export { privacyQuality };
 import { assertPublicHost } from './netguard.js';
 import { explainNetworkError } from './http.js';
 
@@ -19,16 +20,37 @@ export function normalizeTarget(input) {
   return u;
 }
 
-// Short keywords (rodo, gdpr, agb, cgu) must be whole words: "rodo" is inside "międzynarodowe".
-const kw = (w) => (/^[a-z]{2,4}$/.test(w) ? new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u') : { test: (s) => s.includes(w) });
+// Short keywords (rodo, gdpr, agb, cgu) must be whole words: "rodo" is inside "ogrodowe" and "międzynarodowe".
+// Longer ones must start a word ("dostępność" is inside "niedostępność", "voorwaarden" inside "actievoorwaarden")
+// but may run on ("datenschutzerklärung"). Japanese, Chinese and Korean have no spaces: there a substring counts.
+const escRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const kw = (w) =>
+  /^[a-z]{2,4}$/.test(w)
+    ? new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u')
+    : /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(w)
+      ? { test: (s) => s.includes(w) }
+      : new RegExp(`(?<![\\p{L}\\d])${escRe(w).replace(/ /g, '[\\s_-]+')}`, 'u');
 const KEYWORD_TESTS = Object.fromEntries(Object.entries(LEGAL_KEYWORDS).map(([kind, words]) => [kind, words.map((w) => kw(w.toLowerCase()))]));
 
+/** The text and the URL path of a link, without the query string: "?id=..8AGb.." is not a terms page. */
+function linkHay(link) {
+  const u = safeUrl(link.href || '');
+  const path = u ? `${u.hostname} ${u.pathname}` : String(link.href || '').split(/[?#]/)[0];
+  return `${link.text || ''} ${decodeURIComponentSafe(path)}`.toLowerCase();
+}
+
 export function classifyLink(link) {
-  const hay = `${link.text || ''} ${decodeURIComponentSafe(link.href || '')}`.toLowerCase();
+  // A paragraph wrapped in a link (a product teaser, a cookie notice) is not a link to a legal page.
+  if ((link.text || '').length > 150) return [];
+  const hay = linkHay(link);
   const kinds = [];
   for (const [kind, tests] of Object.entries(KEYWORD_TESTS)) {
     if (tests.some((t) => t.test(hay))) kinds.push(kind);
   }
+  // The Polish "dostępność" is also "availability" ("Dostępność według regionów" on ovhcloud.com): more than one word
+  // counts only with a word that makes it the accessibility page.
+  const words = (link.text || '').trim().split(/\s+/).length;
+  if (kinds.includes('accessibility') && words > 1 && /dost[eę]pno[sś][cć]/.test(hay) && !/accessib|barrierefrei|deklaracj|cyfrow|serwis|stron|aplikacj|informacj/.test(hay)) kinds.splice(kinds.indexOf('accessibility'), 1);
   return kinds;
 }
 
@@ -38,6 +60,8 @@ export function classifyLink(link) {
  * not the policy).
  */
 const LEGAL_SLUG = /\/(privacy|privacy[-_]policy|privacy[-_]notice|polityka[-_]prywatnosci|datenschutz|datenschutzerklaerung|confidentialite|privacidad|terms|terms[-_]of[-_](service|use)|tos|regulamin|agb|cgu|cgv|impressum|imprint|legal[-_]notice|mentions[-_]legales|cookies?|cookie[-_]policy)(\.html?)?\/?$/i;
+/** Hosts that serve a site's legal documents for it. */
+export const POLICY_HOSTS = /(^|\.)(iubenda\.com|termly\.io|privacypolicies\.com|termsfeed\.com|cookiebot\.com|usercentrics\.eu|complianz\.io|legalsite\.co|enzuzo\.com|getterms\.io)$/i;
 const SETTINGS = /settings|preferences|einstellungen|ustawienia|paramètres|parametres|configuraci|impostazioni|instellingen|choices|manage/i;
 export function rankLinks(kind, links) {
   const score = (l) => {
@@ -47,6 +71,8 @@ export function rankLinks(kind, links) {
     // whose title contains the word ("Privacy-focused web analytics").
     if (s && text.split(/\s+/).length <= 4) s += 1;
     if (LEGAL_SLUG.test(safeUrl(l.href)?.pathname || '')) s += 2;
+    // A legal-policy host (iubenda, termly) serves exactly the document.
+    if (POLICY_HOSTS.test(safeUrl(l.href)?.hostname || '')) s += 1;
     if (kind === 'privacy' && SETTINGS.test(`${text} ${l.href}`)) s -= 4;
     return s;
   };
@@ -136,9 +162,10 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
   for (const link of parsed.links) {
     if (link.mailto) continue;
     const lu = safeUrl(link.href);
-    if (!lu || !/^https?:$/.test(lu.protocol) || !sameBrand(lu.hostname, siteHost)) continue;
-    // "#" or "/#cookies": a button styled as a link that opens a dialog on this page, not a page to fetch.
-    if (String(link.href).includes('#') && lu.href.split('#')[0] === finalUrl.href.split('#')[0]) continue;
+    if (!lu || !/^https?:$/.test(lu.protocol) || !(sameBrand(lu.hostname, siteHost) || POLICY_HOSTS.test(lu.hostname))) continue;
+    // "#" or "/#cookies": a button styled as a link that opens a dialog on this page, not a page to fetch. The
+    // homepage itself is never the legal page either.
+    if (lu.href.split('#')[0] === finalUrl.href.split('#')[0] || (sameSite(lu.hostname, siteHost) && lu.pathname === '/' && !lu.search)) continue;
     for (const kind of classifyLink(link)) {
       byKind[kind] ??= [];
       if (!byKind[kind].some((l) => l.href === link.href)) byKind[kind].push(link);
@@ -217,25 +244,46 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
     // When the best link gives an error, an empty page or a PDF, try the next two candidates before giving up.
     const p = (async () => {
       let first = null;
+      let best = null;
+      let bestBody = '';
       for (const cand of (byKind[kind] || []).slice(0, 3)) {
         if (cand !== link && fetched.has(cand.href)) continue;
-        const rec = pageRecord(kind, cand, await fetcher.get(cand.href, { maxBytes: 2_000_000 }));
+        const res = await fetcher.get(cand.href, { maxBytes: 2_000_000 });
+        const rec = pageRecord(kind, cand, res);
         first ??= rec;
-        if (rec.status === 200 && !rec.pdf && rec.textLength >= 300) return rec;
+        if (rec.status !== 200 || rec.pdf || rec.textLength < 300) continue;
+        // A privacy "hub" (a summary with links to the full statement) names few of the art. 13 items: keep looking
+        // and keep the most complete page.
+        if (kind !== 'privacy') return rec;
+        rec.quality = privacyQuality(rec.text);
+        if (rec.quality >= 5) return rec;
+        if (!best || rec.quality > best.quality) {
+          best = rec;
+          bestBody = res.body || '';
+        }
       }
-      return first;
+      // Still a hub: follow its links to the full statement (one level, up to three pages).
+      if (best && best.quality < 4) return (await followPrivacyHub(best, bestBody, fetcher, siteHost)) || best;
+      return best || first;
     })();
     fetched.set(link.href, p);
     tasks.push(p.then((rec) => ev.pages.push(rec)));
   }
-  // No link found (a footer rendered by JavaScript): try the usual paths, up to four per kind.
+  // No link found (a footer rendered by JavaScript): try the usual paths, up to four per kind (five on Shopify).
+  const shopify = /cdn\.shopify\.com|Shopify\.theme/.test(html);
   for (const kind of Object.keys(COMMON_LEGAL_PATHS)) {
     if (byKind[kind]) continue;
+    const paths = shopify && SHOPIFY_LEGAL_PATHS[kind] ? [SHOPIFY_LEGAL_PATHS[kind], ...COMMON_LEGAL_PATHS[kind]] : COMMON_LEGAL_PATHS[kind];
     tasks.push(
       (async () => {
-        for (const path of COMMON_LEGAL_PATHS[kind]) {
+        for (const path of paths) {
           const p = await fetcher.get(`${origin}${path}`, { maxBytes: 2_000_000 });
-          if (p.status === 200 && htmlToText(p.body).length > 500 && (p.body || '').slice(0, 2000) !== html.slice(0, 2000)) {
+          // Not the homepage served again for an unknown path (a soft 404). The first bytes are not enough to tell:
+          // a Shopify theme starts every page with the same 2 KB of head, so compare the title and the text size.
+          const text = htmlToText(p.body || '');
+          const title = (p.body || '').match(/<title[^>]*>([^<]*)/i)?.[1]?.trim() || '';
+          const sameAsHome = (p.body || '') === html || (title === (parsed.title || '') && Math.abs(text.length - parsed.text.length) <= parsed.text.length * 0.05);
+          if (p.status === 200 && text.length > 500 && !sameAsHome) {
             ev.pages.push({ ...pageRecord(kind, { href: `${origin}${path}`, text: '' }, p), guessed: true });
             break;
           }
@@ -291,6 +339,16 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
   }
 
   await Promise.all(tasks);
+
+  // No privacy page, but the legal notice or terms carry the privacy information as a section (a French "Mentions
+  // légales" page with a "Données personnelles" part): that section is the privacy notice the site links to.
+  if (!ev.pages.some((p) => p.kind === 'privacy' && p.status === 200)) {
+    const host = ev.pages.filter((p) => ['imprint', 'terms'].includes(p.kind) && p.status === 200 && !p.sameAs && !p.pdf).map((p) => ({ p, q: privacyQuality(p.text) })).sort((a, b) => b.q - a.q)[0];
+    if (host && host.q >= 4) {
+      ev.pages = ev.pages.filter((p) => p.kind !== 'privacy');
+      ev.pages.push({ ...host.p, kind: 'privacy', quality: host.q, inside: host.p.kind });
+    }
+  }
 
   onStep('Checking source maps');
   await Promise.all(
@@ -361,10 +419,54 @@ async function collectScripts(ev, parsed, fetcher, host, origin) {
   ev.scriptsIncomplete = parts.length ? parts.join(' and ') : null;
 }
 
+/** Link text or path of a full privacy statement on a hub page ("Polityka Prywatności Konta InPost", "/rodo"). */
+const HUB_TARGET = /privacy|privacidad|privacidade|privatlivs|personvern|integritet|tietosuoja|prywatno|rodo|ochron\p{L}* danych|klauzul\p{L}* informacyjn|datenschutz|confidentialit|donn[ée]es personnelles|protecci[óo]n de datos|privacyverklaring|privacybeleid|persoonsgegevens|informativa|gdpr|dsgvo/iu;
+
+/**
+ * A privacy page that names few of the art. 13 items is often a hub: "choose the area you want to read about". Read
+ * the statements it links to (same brand or a policy host such as iubenda, whose short "privacy-policy/123" page has
+ * the full text at ".../legal") and keep the most complete one, if it is better than the hub.
+ */
+async function followPrivacyHub(hub, body, fetcher, siteHost) {
+  const here = (hub.finalUrl || hub.url).split('#')[0];
+  const cands = [];
+  const iubenda = here.match(/^(https:\/\/www\.iubenda\.com\/privacy-policy\/\d+)\/?$/);
+  if (iubenda) cands.push({ href: `${iubenda[1]}/legal`, text: hub.linkText });
+  for (const l of parseHtml(body, here).links) {
+    const u = safeUrl(l.href);
+    if (!u || !/^https?:$/.test(u.protocol) || !(sameBrand(u.hostname, siteHost) || POLICY_HOSTS.test(u.hostname))) continue;
+    const bare = u.href.split('#')[0];
+    if (bare === here || bare === hub.url.split('#')[0] || cands.some((c) => c.href.split('#')[0] === bare)) continue;
+    let path = u.pathname;
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // keep the encoded path
+    }
+    const hay = `${l.text || ''} ${path}`;
+    if (!HUB_TARGET.test(hay) || SETTINGS.test(hay) || /cookie/i.test(hay)) continue;
+    cands.push(l);
+  }
+  let best = null;
+  // A full statement published as PDF ("Privacyreglement in PDF") is not read: the hub then gives MANUAL, not FAIL.
+  const pdf = cands.find((c) => /\.pdf($|[?#])/i.test(c.href));
+  if (pdf) hub.fullPdf = pdf.href;
+  for (const c of cands.filter((x) => x !== pdf).slice(0, 3)) {
+    const rec = pageRecord('privacy', { href: c.href, text: hub.linkText }, await fetcher.get(c.href, { maxBytes: 2_000_000 }));
+    if (rec.pdf && rec.status === 200) hub.fullPdf ??= c.href;
+    if (rec.status !== 200 || rec.pdf || rec.textLength < 300) continue;
+    rec.quality = privacyQuality(rec.text);
+    if (rec.quality > hub.quality && (!best || rec.quality > best.quality)) best = rec;
+    if (best && best.quality >= 5) break;
+  }
+  if (best) best.via = hub.url;
+  return best;
+}
+
 function pageRecord(kind, link, p) {
   const contentType = p.headers?.['content-type'] || null;
   // A PDF is not parsed (no dependency for it): its text is unknown, which the checks treat as MANUAL, not missing.
-  const pdf = /application\/pdf/i.test(contentType || '') || /\.pdf($|\?)/i.test(p.finalUrl || link.href || '');
+  const pdf = /application\/pdf/i.test(contentType || '') || /\.pdf($|\?)/i.test(p.finalUrl || link.href || '') || /^\s*%PDF-/.test((p.body || '').slice(0, 20));
   const text = pdf ? '' : htmlToText(p.body || '');
   return {
     kind,

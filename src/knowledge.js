@@ -102,29 +102,46 @@ export const LEGAL_KEYWORDS = {
     'privatliv', 'personvern', 'konfidencialit', 'kvkk', 'aydınlatma', 'プライバシー', '개인정보', '隐私', '隱私', 'политика конфиденциальности',
     'sekretess', 'personuppgift', 'persondata', 'privātum', 'privatumo', 'privaatsus', 'isikuandme', 'zasebnost', 'privatnost', 'ochrana osobných',
     'confidențialitate', 'confidentialitate', 'απόρρητο', 'поверителност', 'gizlilik', '個人資料', 'פרטיות', 'الخصوصية', 'ความเป็นส่วนตัว',
+    'ochrona danych', 'ochrony danych', 'dane osobowe', 'protección de datos', 'protezione dei dati', 'proteção de dados', 'gegevensbescherming',
+    'protection des données', 'données-personnelles', 'privatlivspolitik', 'tietosuojaseloste',
   ],
   cookies: ['cookie', 'ciasteczk', 'galletas', 'témoins'],
   terms: [
     'terms', 'regulamin', 'agb', 'cgv', 'cgu', 'conditions générales', 'términos', 'termos', 'condizioni', 'voorwaarden', 'nutzungsbedingungen',
     'obchodní podmínky', 'villkor', 'vilkår', 'ehdot', 'şartlar', '利用規約', '이용약관', '条款',
     'obchodné podmienky', 'noteikumi', 'sąlygos', 'tingimused', 'splošni pogoji', 'uvjeti', 'termeni și condiții', 'όροι', 'условия', 'koşulları', '條款',
+    'owu', 'ogólne warunki', 'warunki korzystania', 'warunki sprzedaży', 'warunki świadczenia', 'geschäftsbedingungen', 'allgemeine-geschaeftsbedingungen',
+    'condiciones generales', 'condições gerais', 'condizioni generali', 'conditions of sale', 'conditions of use', 'handelsbetingelser', 'köpvillkor',
+    'leveringsvoorwaarden', 'toimitusehdot', 'kjøpsbetingelser', 'salgsbetingelser',
   ],
   imprint: [
     'impressum', 'imprint', 'legal notice', 'mentions légales', 'mentions legales', 'aviso legal', 'note legali', 'colofon', 'colophon',
     'dane firmy', 'informacje prawne', 'nota legal', 'tirage', '特定商取引', 'aviso-legal', 'mentions-legales',
+    'informations légales', 'informations-legales', 'legal information', 'company information', 'company details', 'bedrijfsgegevens',
+    'anbieterkennzeichnung', 'firmenangaben', 'dati societari', 'note-legali', 'avisolegal', 'yritystiedot', 'selskabsoplysninger',
   ],
   contact: ['contact', 'kontakt', 'contacto', 'contatti', 'contato', 'お問い合わせ', '연락', '联系'],
-  accessibility: ['accessibility', 'dostępność', 'dostepnosc', 'barrierefreiheit', 'accessibilité', 'accesibilidad', 'accessibilità', 'toegankelijkheid'],
-  returns: ['returns', 'zwrot', 'odstąpienie', 'widerruf', 'rétractation', 'devoluciones', 'recesso', 'herroeping', 'refund'],
+  accessibility: [
+    'accessibility', 'dostępność', 'dostepnosc', 'barrierefreiheit', 'barrierefrei', 'accessibilité', 'accesibilidad', 'accessibilità', 'toegankelijkheid',
+    'tilgængelighed', 'tillgänglighet', 'saavutettavuus', 'tilgjengelighet', 'acessibilidade', 'přístupnost', 'prístupnosť', 'akadálymentes',
+  ],
+  returns: [
+    'returns', 'zwrot', 'odstąpienie', 'odstapienie', 'widerruf', 'rücksendung', 'retoure', 'rétractation', 'retours', 'devoluciones', 'devolução',
+    'recesso', 'resi', 'herroeping', 'retourneren', 'refund', 'returer', 'returnering', 'palautus', 'odstoupení', 'vrácení',
+  ],
 };
 
 export const COMMON_LEGAL_PATHS = {
   privacy: ['/privacy', '/privacy-policy', '/polityka-prywatnosci', '/datenschutz'],
   terms: ['/terms', '/terms-of-service', '/regulamin', '/agb'],
 };
+/** Shopify stores serve their policies at fixed paths, often linked only from a footer built by JavaScript. */
+export const SHOPIFY_LEGAL_PATHS = { privacy: '/policies/privacy-policy', terms: '/policies/terms-of-service' };
 
 export const LIB_BANNERS = [
-  { re: /jQuery v?(\d+)\.(\d+)\.(\d+)/, name: 'jQuery', eol: (a, b) => a < 3 || (a === 3 && b < 5), note: 'jQuery < 3.5 has known XSS issues (CVE-2020-11022/11023).' },
+  // jQuery's own banner only ("/*! jQuery v3.5.1", "jQuery JavaScript Library v1.12.4"): plugins mention the version they
+  // need ("requires at least jQuery v1.9.1") or carry their own ("SmartMenus jQuery v0.9.6").
+  { re: /(?:\/\*!?\s*jQuery v|jQuery JavaScript Library v)(\d+)\.(\d+)\.(\d+)/, name: 'jQuery', eol: (a, b) => a < 3 || (a === 3 && b < 5), note: 'jQuery < 3.5 has known XSS issues (CVE-2020-11022/11023).' },
   { re: /AngularJS v1\.(\d+)\.(\d+)/, name: 'AngularJS 1.x', eol: () => true, note: 'AngularJS reached end of life on 31 Dec 2021.' },
   { re: /Bootstrap v(\d+)\.(\d+)\.(\d+)/, name: 'Bootstrap', eol: (a) => a < 4, note: 'Bootstrap 3 is end of life.' },
   { re: /Vue\.js v2\.(\d+)\.(\d+)/, name: 'Vue 2', eol: () => true, note: 'Vue 2 reached end of life on 31 Dec 2023.' },

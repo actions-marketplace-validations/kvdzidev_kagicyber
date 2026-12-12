@@ -30,7 +30,7 @@ const SIGS = [
   { name: 'Vite', cat: 'Build tool', html: /<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js"/ },
   { name: 'React', cat: 'JS library', bundle: /react-dom\.production|__SECRET_INTERNALS_DO_NOT_USE|reactjs\.org\/docs\/error-decoder|react\.dev\/errors/ },
   { name: 'Vue', cat: 'JS library', bundle: /__VUE__|Vue\.js v([\d.]+)/ },
-  { name: 'jQuery', cat: 'JS library', script: /jquery[.-]?(\d+\.\d+\.\d+)?/i, bundle: /jQuery v(\d+\.\d+\.\d+)/ },
+  { name: 'jQuery', cat: 'JS library', script: /jquery[.-]?(\d+\.\d+\.\d+)?/i, bundle: /(?:\/\*!?\s*jQuery v|jQuery JavaScript Library v)(\d+\.\d+\.\d+)/ },
   { name: 'Laravel', cat: 'Backend', cookie: /^(laravel_session|XSRF-TOKEN)$/ },
   { name: 'Django', cat: 'Backend', cookie: /^csrftoken$/ },
   { name: 'Ruby on Rails', cat: 'Backend', html: /name="csrf-param" content="authenticity_token"/ },
