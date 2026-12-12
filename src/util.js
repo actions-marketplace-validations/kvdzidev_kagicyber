@@ -61,6 +61,25 @@ export function sameSite(host, targetHost) {
   return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
 }
 
+/** The brand label of a host: "doctolib" for www.doctolib.fr, "example" for shop.example.co.uk. */
+export function brandOf(host) {
+  const labels = apexOf(host).split('.');
+  if (labels.length < 2) return labels[0] || '';
+  return labels.length >= 3 && labels.at(-2).length <= 3 ? labels.at(-3) : labels.at(-2);
+}
+
+/**
+ * The same site, or another domain of the same brand: legal texts are often hosted apart (doctolib.fr links to
+ * doctolib.legal, inpost.pl to terms.inpost-group.com). Short brand labels are not trusted: "abc" is in too many hosts.
+ */
+export function sameBrand(host, targetHost) {
+  if (sameSite(host, targetHost)) return true;
+  const brand = brandOf(targetHost);
+  if (brand.length < 4) return false;
+  // "inpost-group" and "groupe-ldlc": the brand at either end of a hyphenated label.
+  return apexOf(host).split('.').slice(0, -1).some((l) => l === brand || l.startsWith(`${brand}-`) || l.endsWith(`-${brand}`));
+}
+
 export function isLocalHost(host) {
   return /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0)$/i.test(host);
 }
@@ -77,16 +96,43 @@ const NAMED = {
   nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", middot: '·', bull: '•', ndash: '-', mdash: '-', hellip: '...',
   copy: '©', reg: '®', trade: '™', sect: '§', para: '¶', deg: '°', euro: '€', pound: '£', yen: '¥', times: '×',
   laquo: '«', raquo: '»', lsquo: "'", rsquo: "'", sbquo: "'", ldquo: '"', rdquo: '"', bdquo: '"', shy: '', zwnj: '', zwj: '',
+  ordf: 'ª', ordm: 'º', iexcl: '¡', iquest: '¿', cent: '¢', curren: '¤', brvbar: '¦', uml: '¨', not: '¬', macr: '¯',
+  plusmn: '±', sup1: '¹', sup2: '²', sup3: '³', acute: '´', micro: 'µ', cedil: '¸', frac14: '¼', frac12: '½', frac34: '¾',
+  divide: '÷', thinsp: ' ', ensp: ' ', emsp: ' ', lrm: '', rlm: '', prime: '′', Prime: '″', minus: '-', larr: '←', rarr: '→',
 };
+// Latin-1 and Latin Extended-A letters (&eacute; &Auml; &szlig; &oelig; ...): French, German, Spanish, Nordic and other pages
+// still write accented letters this way, and "Mentions l&eacute;gales" must read as "Mentions légales".
+for (const [base, marks] of Object.entries({
+  a: { grave: 'àÀ', acute: 'áÁ', circ: 'âÂ', tilde: 'ãÃ', uml: 'äÄ', ring: 'åÅ' },
+  e: { grave: 'èÈ', acute: 'éÉ', circ: 'êÊ', uml: 'ëË' },
+  i: { grave: 'ìÌ', acute: 'íÍ', circ: 'îÎ', uml: 'ïÏ' },
+  o: { grave: 'òÒ', acute: 'óÓ', circ: 'ôÔ', tilde: 'õÕ', uml: 'öÖ', slash: 'øØ' },
+  u: { grave: 'ùÙ', acute: 'úÚ', circ: 'ûÛ', uml: 'üÜ' },
+  y: { acute: 'ýÝ', uml: 'ÿŸ' },
+  n: { tilde: 'ñÑ' },
+  c: { cedil: 'çÇ', caron: 'čČ' },
+  s: { caron: 'šŠ' },
+  z: { caron: 'žŽ' },
+})) {
+  for (const [mark, [lower, upper]] of Object.entries(marks)) {
+    NAMED[base + mark] = lower;
+    NAMED[base.toUpperCase() + mark] = upper;
+  }
+}
+Object.assign(NAMED, { szlig: 'ß', aelig: 'æ', AElig: 'Æ', oelig: 'œ', OElig: 'Œ', eth: 'ð', ETH: 'Ð', thorn: 'þ', THORN: 'Þ' });
+
+/** Soft hyphens and zero-width characters: "Daten&shy;schutz" and "Impres\u200Bsum" must still match. */
+const INVISIBLE = /[\u00ad\u200b-\u200d\u2060\ufeff]/g;
 
 /** Decode HTML entities in one pass (enough for link text and page text); "&amp;middot;" stays "&middot;". */
 export function decodeEntities(s) {
-  return stripControl(s.replace(/&(?:#(\d{1,8})|#x([0-9a-f]{1,8})|([a-z]{2,8}));/gi, (m, d, h, name) => {
+  return stripControl(s.replace(/&(?:#(\d{1,8})|#x([0-9a-f]{1,8})|([a-z][a-z0-9]{1,7}));/gi, (m, d, h, name) => {
     if (d) return codePoint(Number(d));
     if (h) return codePoint(parseInt(h, 16));
-    const v = NAMED[name.toLowerCase()];
+    // Case matters for letters (&Eacute; is É); "&AMP;" and "&NBSP;" in the wild still mean & and a space.
+    const v = NAMED[name] ?? NAMED[name.toLowerCase()];
     return v === undefined ? m : v;
-  }));
+  })).replace(INVISIBLE, '');
 }
 
 /** A character reference to text; invalid code points (which make String.fromCodePoint throw) become U+FFFD. */
@@ -127,7 +173,9 @@ function stripTags(s) {
   for (let lt = s.indexOf('<'); lt !== -1; lt = s.indexOf('<', lt + 1)) {
     if (gt <= lt) gt = s.indexOf('>', lt + 1);
     if (gt === -1) break;
-    if (gt - lt - 1 > 8192) continue;
+    // A long `<...>` is still a tag when a name follows the `<` (Astro and Next put kilobytes of JSON props in
+    // attributes); a bare "<" in text ("a < b ... >") keeps the 8 KB limit so a stray one cannot swallow a page.
+    if (gt - lt - 1 > 8192 && !/[a-z/!]/i.test(s[lt + 1] || '')) continue;
     out += `${s.slice(i, lt)} `;
     i = gt + 1;
     lt = gt;
@@ -135,8 +183,38 @@ function stripTags(s) {
   return out + s.slice(i);
 }
 
+/** Cloudflare Email Address Obfuscation: the first byte is the key, every following byte is XORed with it. */
+function cfDecode(hex) {
+  if (!/^(?:[0-9a-f]{2}){4,}$/i.test(hex)) return null;
+  const key = parseInt(hex.slice(0, 2), 16);
+  const bytes = new Uint8Array(hex.length / 2 - 1);
+  for (let i = 2; i < hex.length; i += 2) bytes[i / 2 - 1] = parseInt(hex.slice(i, i + 2), 16) ^ key;
+  const s = new TextDecoder().decode(bytes);
+  return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(s) ? s : null;
+}
+
+/**
+ * Put back e-mail addresses hidden by Cloudflare ("[email protected]" in the page, the address XOR-encoded in
+ * data-cfemail or in a /cdn-cgi/l/email-protection#... link). A visitor's browser decodes them with a script; a
+ * passive check that does not would report a missing e-mail address on every site with the feature on.
+ */
+export function decodeCfEmails(html) {
+  const s = String(html);
+  if (!s.includes('cfemail') && !s.includes('email-protection')) return s;
+  return s
+    .replace(/<(span|a)\b([^>]*)\bdata-cfemail\s*=\s*["']?([0-9a-f]+)["']?[^>]*>[\s\S]{0,300}?<\/\1>/gi, (m, tag, attrs, hex) => {
+      const e = cfDecode(hex);
+      if (!e) return m;
+      return tag.toLowerCase() === 'a' ? `<a href="mailto:${e}">${e}</a>` : e;
+    })
+    .replace(/(href\s*=\s*["']?)[^"'>\s]*\/cdn-cgi\/l\/email-protection#([0-9a-f]+)/gi, (m, pre, hex) => {
+      const e = cfDecode(hex);
+      return e ? `${pre}mailto:${e}` : m;
+    });
+}
+
 export function htmlToText(html) {
-  let s = String(html);
+  let s = decodeCfEmails(html);
   for (const tag of ['script', 'style', 'noscript', '!--']) s = stripBlocks(s, tag);
   return stripControl(decodeEntities(stripTags(s)))
     .replace(/\s+/g, ' ')
@@ -167,3 +245,34 @@ export function sortBySeverity(findings) {
 export function todayISO(d = new Date()) {
   return d.toISOString().slice(0, 10);
 }
+
+/** How many of the GDPR art. 13 items a privacy text mentions, in the languages the rules cover (0-7). */
+/**
+ * An HTTP status that says the server would not serve the page to us (no answer, login, bot protection, rate limit,
+ * server error), as opposed to a 404 or 410 that says the page is gone.
+ */
+export const blockedStatus = (s) => s === 0 || s === 401 || s === 403 || s === 429 || s >= 500;
+
+/**
+ * GDPR art. 13 items in more languages (Dutch, Nordic, Baltic, Czech, Slovak, Romanian, Greek, Hungarian), shared by
+ * C-04, the EU-A2 rows and privacyQuality. Each value is a regex alternation, matched case-insensitively.
+ */
+export const PRIVACY_WORDS = {
+  controller: 'verantwoordelijk(e)? (voor|is)|is verantwoordelijk|personuppgiftsansvarig|dataansvarlig|behandlingsansvarlig|rekisterinpitäjä|vastutav töötleja|správce (osobních )?údajů|prevádzkovateľ|operatorul|υπεύθυνος επεξεργασίας|adatkezelő',
+  purposes: 'aux fins|à des fins|pourquoi collectons|why (do )?we (collect|process)|how we use (your|the)|wofür wir|para qué (usamos|utilizamos|tratamos)|per quali finalità|waarvoor (we|wij) |formål|ändamål|tarkoitu|účel|eesmärk|scopul|σκοπ|célj',
+  basis: 'grondslag|retsgrundlag|rättslig grund|rettslig grunnlag|oikeusperuste|käsittelyperuste|právní (základ|titul)|právny základ|õiguslik alus|temeiul? legal|νομική βάση|jogalap',
+  retention: 'opbevar|lagras|lagres|lagrer|säilyt|uchováv|doba uložení|säilit|păstr|διατήρ|megőrz',
+  rights: 'droits? d.accès|vous (avez|disposez) (le|du|d.un) droit|you have the right|sie haben das recht|tiene(s)? (el )?derecho|hai il diritto|ha il diritto|u heeft (het )?recht|tem o direito|dine rettigheder|dine rettigheter|dina rättigheter|oikeutesi|rekisteröidyn oikeudet|vaše práva|právo na přístup|teie õigused|drepturile|δικαιώματ|jogai',
+  complaint: 'klacht|klage|klagomål|valitus|stížnost|sťažnosť|kaebus|plângere|καταγγελία|panasz|datatilsynet|integritetsskyddsmyndigheten|tietosuojavaltuutet|andmekaitse|ÚOOÚ|ANSPDCP|Αρχή Προστασίας|NAIH|Datenschutzbehörde|EDÖB|\\bAPD\\b|\\bGBA\\b|\\bCNPD\\b',
+  recipients: 'qui a accès|who has access|wer hat zugriff|partag\\p{L}* vos (informations|données)|share your (personal )?(data|information)|transmettre les informations|derden|verwerker|modtager|mottaker|mottagare|vastaanottaj|příjemc|príjemc|vastuvõtja|destinatar|αποδέκτ|címzett|third part(y|ies)|weitergabe|sous-traitant|encargado del tratamiento|responsabil\\p{L}* del trattamento',
+};
+const PRIVACY_ITEMS = [
+  new RegExp(`controller|administrator|verantwortlich|responsable|titolare|verwerkingsverantwoordelijke|operated by|we are|${PRIVACY_WORDS.controller}`, 'iu'),
+  new RegExp(`purpose|cel(u|ach)? przetwarzania|zweck|finalit|propósito|doel(einden)?\\b|finalidade|${PRIVACY_WORDS.purposes}`, 'iu'),
+  new RegExp(`legal basis|lawful basis|legitimate interest|podstaw|rechtsgrundlage|base (légale|juridique|jurídica|giuridica|legal)|${PRIVACY_WORDS.basis}`, 'iu'),
+  new RegExp(`retention|retain|how long|przechowyw|speicherdauer|aufbewahr|conservation|conservación|conservazione|bewaartermijn|bewaren|${PRIVACY_WORDS.retention}`, 'iu'),
+  new RegExp(`your rights|right (of|to) access|prawo do|ihre rechte|vos droits|sus derechos|i tuoi diritti|uw rechten|seus direitos|${PRIVACY_WORDS.rights}`, 'iu'),
+  new RegExp(`supervisory authority|complain|skarg|beschwerde|réclamation|reclamación|reclamo|UODO|CNIL|ICO\\b|${PRIVACY_WORDS.complaint}`, 'iu'),
+  new RegExp(`recipient|odbiorc|empfänger|destinataire|destinatari|ontvanger|processors?\\b|${PRIVACY_WORDS.recipients}`, 'iu'),
+];
+export const privacyQuality = (text) => PRIVACY_ITEMS.filter((re) => re.test(text || '')).length;

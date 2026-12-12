@@ -15,11 +15,15 @@ One command checks a live site against EU law and 58 national and regional rule 
 npx kagicyber audit your-site.com
 ```
 
+**Runs locally. No account, no upload, no telemetry.** The audit, your repository (`--repo`) and any secrets it finds stay on your machine. The only requests go to the audited site, dns.google (DNSSEC, off with `--no-dns`) and crt.sh (only with `--subdomains`). Found secrets are masked in every report.
+
+<img src="docs/img/report.png" alt="HTML report of a demo site: three scores, a leaked AWS key, cookie-consent failures with the maximum penalty for Poland" width="760">
+
 [Install](#install) · [What it checks](#what-it-checks) · [Report](#the-report) · [Options](#options) · [CI and GitHub](#ci-and-github) · [Claude](#use-it-with-claude) · [Responsible use](#responsible-use)
 
 </div>
 
-> **New in 1.1.2:** fewer false positives on multilingual sites: rights written as a list, consent buttons named only by aria-label, platforms detected from their code rather than page text, weak jurisdiction signals hidden next to a clear country, and national rows pointing at the hreflang version in the right language. **In 1.1.1:** every legal rule and penalty was checked against primary sources, and each row now says whether it rests on the law, regulator guidance or good practice. Pages in languages the keywords do not cover, rules not yet in force and duties that depend on facts the tool cannot see are MANUAL instead of FAIL. Version 1.1.0 stopped flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
+> **New in 1.1.2:** an accuracy pass on 62 real sites (shops, large companies and small businesses in 25 countries). No national law is guessed without country signals (a US company no longer gets UK rows), addresses, register numbers and legal forms are read in about 30 countries' formats, register numbers are checked by their check digits, the right legal pages are found more often (no more "privacy" inside "ogrodowe"), PDFs and JavaScript-only banners give MANUAL instead of FAIL, and every fix has a regression test. **In 1.1.1:** every legal rule and penalty was checked against primary sources, and each row now says whether it rests on the law, regulator guidance or good practice. Pages in languages the keywords do not cover, rules not yet in force and duties that depend on facts the tool cannot see are MANUAL instead of FAIL. Version 1.1.0 stopped flagging requirements that do not apply to your business (sole traders, personalised products, a Polish site treated as American) and finishes the audit even when the server's certificate chain is misconfigured. See the [changelog](CHANGELOG.md).
 
 > **Not legal advice.** KagiCyber is a deterministic checklist with a legal basis on every row, not a lawyer, and it is not 100% accurate. It produces indicators from public evidence: a PASS means the signal it looks for was found, not that a site is lawful. Each row says whether it rests on the law itself, on regulator guidance or on good practice. When the tool cannot judge (a page in a language its keywords do not cover, a duty that depends on facts it cannot see, a rule not yet in force) it reports MANUAL instead of FAIL. The rule texts and penalty amounts were checked against primary sources on 7 December 2026; rows marked "(verify)" still need confirmation. Maximum penalties are statutory ceilings, not predictions. Confirm anything material with a lawyer.
 
@@ -249,7 +253,7 @@ Other commands: `kagicyber scan [dir]` (repository scan; `--quick` for the worki
 | `balanced` (default) | 6 | 12 | 100 | Most sites |
 | `fast` | 10 | 25 | 120 | Your own sites and CDNs |
 
-Identical requests are merged, a 429 or 503 with a short Retry-After (up to 8 s) pauses the host and is retried once, and every audit has a hard request budget. On the local test site with 34 requests and 150 ms of added latency, an audit takes about 3.5 s with the balanced profile and 2.3 s with the fast profile, against about 6 s for the same requests made one after another.
+Identical requests are merged, a 429 or 503 with a short Retry-After (up to 8 s) pauses the host and is retried up to twice (the second time after at least 4 s), and every audit has a hard request budget. On the local test site with 34 requests and 150 ms of added latency, an audit takes about 3.5 s with the balanced profile and 2.3 s with the fast profile, against about 6 s for the same requests made one after another.
 
 ## CI and GitHub
 
@@ -320,7 +324,7 @@ Only audit sites you own or are authorised to test. The audit requests:
 - the page you name, the legal and contact pages it links to, its first-party JavaScript and the source maps those scripts reference;
 - robots.txt, the sitemap, `/.well-known/security.txt` and `/llms.txt`;
 - one random path (to check that missing pages return 404), the `http://` version of the homepage (HTTPS redirect) and the `www` or non-`www` twin;
-- when the homepage links no privacy policy, up to four common privacy-policy paths such as `/privacy`;
+- when the homepage links no privacy policy or terms, up to four common paths for each, such as `/privacy` and `/terms`;
 - up to 8 internal links (broken-link check);
 - two TLS handshakes (certificate details, and whether TLS 1.0/1.1 is still accepted) and public DNS records, including common DKIM selectors.
 

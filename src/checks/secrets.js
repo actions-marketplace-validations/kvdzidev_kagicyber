@@ -73,7 +73,9 @@ export const SECRET_PATTERNS = [
   ['Google OAuth refresh token', 'high', /\b1\/\/0[A-Za-z0-9_-]{40,}/g, ['1//0']],
   ['Mapbox secret token', 'high', /\bsk\.eyJ[A-Za-z0-9_.-]{20,}/g, ['sk.eyj']],
   // Generic
-  ['Private key', 'critical', /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g, ['private key']],
+  // The header alone is not a key: libraries test for it (jose: indexOf("-----BEGIN PRIVATE KEY-----")). Key material
+  // must follow, after real newlines or "\n" escapes in a string literal.
+  ['Private key', 'critical', /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----(?:\s|\\[rn])+(?:[A-Za-z0-9-]+: [^\n\\]{1,80}(?:\s|\\[rn])+)*[A-Za-z0-9+/=]{40}/g, ['private key']],
   ['age secret key', 'critical', /\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b/g, ['age-secret-key-']],
   // Bounded repeats keep these linear on hostile multi-megabyte bundles (unbounded versions were quadratic).
   ['Credentials in connection URL', 'critical', /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqps?):\/\/[^\s:/@'"`]{1,256}:[^\s@'"`]{1,256}@[^\s'"`]{1,256}/g, ['postgres', 'mysql', 'mongodb', 'redis', 'amqp']],
@@ -115,6 +117,7 @@ const IGNORE_MARK = /kagicyber-ignore/;
 export function scanText(text, source = 'input') {
   const out = [];
   const seen = new Set();
+  const specific = [];
   const lower = text.toLowerCase();
   let lineStarts = null;
   const lineOf = (idx) => {
@@ -158,9 +161,18 @@ export function scanText(text, source = 'input') {
       if (name === 'Generic secret assignment') {
         const value = m[1] || '';
         if (entropy(value) < 3.2) continue;
+        // Not a credential: a CSS selector ("[type=password]"), a CSS-module class ("forgotten-password__PibWC"), a
+        // value that repeats its own key name, or one a specific detector above already reported.
+        if (/[[\]=(){}#,;]|^\./.test(value) || /__[A-Za-z0-9_-]{4,}$/.test(value) || /password|passwd|secret|token|api[_-]?key/i.test(value)) continue;
+        if (specific.some((x) => x.includes(value) || value.includes(x))) continue;
+        // Keys that vendors publish in every page by design: search-only, analytics ingestion, storefront tokens.
+        const around = text.slice(Math.max(0, m.index - 250), m.index + 250);
+        const vendor = around.match(/algolia|amplitude|storefront|segment\.(io|com)|mixpanel|posthog|rudderstack|launchdarkly|statsig|optimizely|sentry|datadog|intercom|hotjar|bugsnag|mapbox|pk_live|pk_test/i);
+        if (vendor) [severity, note] = ['info', `Looks like a public client key (${vendor[0]}): these are meant to be in the page. Make sure it is the search-only, ingestion or publishable key, not an admin key.`];
+        else if (/x-api-key|PUBLIC_API_KEY|publicApiKey|NEXT_PUBLIC_|VITE_|apiKey\s*:/i.test(around)) [severity, note] = ['low', 'A key sent from the browser is visible to every visitor: confirm it only grants what a visitor may do, and limit it by origin and rate.'];
       }
       if (name === 'Twilio API key' && entropy(v.slice(2)) < 3) continue;
-      if (severity === 'review') {
+      if (severity === 'review' && !note) {
         if (PLACEHOLDER.test(v)) continue;
         severity = name === 'Generic secret assignment' ? 'medium' : 'low';
         note = 'Heuristic match: confirm it is a real credential before acting.';
@@ -168,8 +180,10 @@ export function scanText(text, source = 'input') {
       if (name === 'Google API key') {
         const ctx = text.slice(Math.max(0, m.index - 200), m.index + 200);
         if (/authDomain|firebase/i.test(ctx)) [severity, note] = ['info', 'Firebase web API key: public by design. Check Firebase security rules and API restrictions.'];
+        else if (/maps\.googleapis|google\.maps|maps\/api|places|geocod|staticmap|embed\/v1/i.test(ctx)) [severity, note] = ['low', 'Google Maps browser key: it has to be in the page. Restrict it by HTTP referrer and to the Maps APIs it uses in Google Cloud Console, so others cannot spend your quota.'];
         else note = 'Restrict this key by HTTP referrer and API in Google Cloud Console.';
       }
+      if (name !== 'Generic secret assignment' && name !== 'JWT') specific.push(v);
       if (name === 'Stripe test secret key') note = 'Test-mode key; still rotate it and keep it server-side.';
       const key = `${type}|${v}`;
       if (seen.has(key)) continue;

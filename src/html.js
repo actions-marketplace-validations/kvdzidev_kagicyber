@@ -1,4 +1,4 @@
-import { parseAttrs, htmlToText, decodeEntities, safeUrl } from './util.js';
+import { parseAttrs, htmlToText, decodeEntities, safeUrl, decodeCfEmails } from './util.js';
 
 /** `<!doctype html>` after optional leading whitespace and comments. Linear scan (the regex version was exponential). */
 function hasDoctype(html) {
@@ -70,15 +70,18 @@ export function* elements(html, names, maxInner) {
   for (;;) {
     const t = tags(html, names, { from }).next().value;
     if (!t) return;
-    let c = close.get(t.name);
-    if (c === undefined || (c !== -1 && c < t.end)) {
-      const re = new RegExp(`</${t.name}>`, 'gi');
+    // Closing tags may carry whitespace before ">" ("</a\n>", as Prettier writes them).
+    let hit = close.get(t.name);
+    if (hit === undefined || (hit.index !== -1 && hit.index < t.end)) {
+      const re = new RegExp(`</${t.name}\\s*>`, 'gi');
       re.lastIndex = t.end;
-      c = re.exec(html)?.index ?? -1;
-      close.set(t.name, c);
+      const m = re.exec(html);
+      hit = m ? { index: m.index, len: m[0].length } : { index: -1, len: 0 };
+      close.set(t.name, hit);
     }
+    const c = hit.index;
     if (c !== -1 && c - t.end <= maxInner) {
-      const end = c + t.name.length + 3;
+      const end = c + hit.len;
       yield { ...t, inner: html.slice(t.end, c), end };
       from = end;
     } else {
@@ -90,23 +93,39 @@ export function* elements(html, names, maxInner) {
 /** `<name` ... `</name>` within `max` characters, like /<name\b[\s\S]{0,max}?<\/name>/gi, as { start, end }. */
 export function* blocks(html, name, max) {
   const open = new RegExp(`<${name}\\b`, 'gi');
-  const close = new RegExp(`</${name}>`, 'gi');
+  const close = new RegExp(`</${name}\\s*>`, 'gi');
   let c = -2;
+  let len = 0;
   for (let m = open.exec(html); m; m = open.exec(html)) {
     const after = m.index + name.length + 1;
     if (c !== -1 && c < after) {
       close.lastIndex = after;
-      c = close.exec(html)?.index ?? -1;
+      const cm = close.exec(html);
+      c = cm ? cm.index : -1;
+      len = cm ? cm[0].length : 0;
     }
     if (c === -1) return;
     if (c - after > max) continue; // open.lastIndex is already past this opener
-    const end = c + name.length + 3;
+    const end = c + len;
     yield { start: m.index, end };
     open.lastIndex = end;
   }
 }
 
 const first = (it) => it.next().value || null;
+
+/** `html` with every `<name>...</name>` block for the given names replaced by a space. */
+function withoutBlocks(html, names) {
+  const spans = names.flatMap((n) => [...blocks(html, n, 5_000_000)]).sort((a, b) => a.start - b.start);
+  let out = '';
+  let at = 0;
+  for (const s of spans) {
+    if (s.start < at) continue;
+    out += `${html.slice(at, s.start)} `;
+    at = s.end;
+  }
+  return out + html.slice(at);
+}
 const FIELDS = ['input', 'textarea', 'select'];
 
 /** Is there a `<div id="root">` style mount point (attributes before the id unbounded, up to 8 KB after) left empty? */
@@ -153,6 +172,7 @@ export function parseHtml(html, baseUrl) {
     wordCount: 0,
     clientRendered: false,
   };
+  html = decodeCfEmails(html);
   let base = baseUrl;
   const baseTag = first(tags(html, ['base']));
   if (baseTag) {
@@ -217,11 +237,18 @@ export function parseHtml(html, baseUrl) {
     if (src) out.iframes.push({ src, deferred: !a.src && !!a['data-src'] });
   }
 
-  for (const m of elements(html, ['a'], 20000)) {
+  // Links, buttons and forms come from the markup a browser renders: an "<a href>" inside a script, a JSON blob or a
+  // <template> is a string, not a link (thomann.de's inline JSON gave a fake "Impressum" link to the homepage).
+  const markup = withoutBlocks(html, ['script', 'style', 'template']);
+  for (const m of elements(markup, ['a'], 20000)) {
     const a = parseAttrs(m.attrs);
     const href = abs(a.href);
-    if (!href || /^(javascript|mailto|tel):/i.test(a.href || '')) {
-      if (a.href && /^mailto:/i.test(a.href)) out.links.push({ href: a.href, text: htmlToText(m.inner), mailto: true });
+    const raw = (a.href || '').trim();
+    if (!href || /^(javascript|mailto|tel):/i.test(raw) || raw === '' || raw === '#') {
+      if (/^mailto:/i.test(raw)) out.links.push({ href: raw, text: htmlToText(m.inner), mailto: true });
+      // `<a href="#" onclick=...>Cookie settings</a>` is a control, not a link: keep it with the buttons.
+      else if (!/^tel:/i.test(raw) && out.buttons.length < 300)
+        out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200), tag: 'a' });
       continue;
     }
     const text = htmlToText(m.inner) || a['aria-label'] || a.title || '';
@@ -229,13 +256,13 @@ export function parseHtml(html, baseUrl) {
   }
 
   // Buttons, for controls such as an icon-only "cookie settings" button that has only an aria-label.
-  for (const m of elements(html, ['button'], 20000)) {
+  for (const m of elements(markup, ['button'], 20000)) {
     if (out.buttons.length >= 300) break;
     const a = parseAttrs(m.attrs);
     out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200) });
   }
 
-  for (const m of elements(html, ['form'], 200000)) {
+  for (const m of elements(markup, ['form'], 200000)) {
     const a = parseAttrs(m.attrs);
     const inner = m.inner;
     const fields = [...tags(inner, FIELDS)].map((f) => parseAttrs(f.attrs));
@@ -261,7 +288,7 @@ export function parseHtml(html, baseUrl) {
     if (/\.(webp|avif|svg)(\?|$)/i.test(a.src || '') || /webp|avif/i.test(a.srcset || '')) out.images.modern++;
     if ((a.loading || '').toLowerCase() === 'lazy') out.images.lazy++;
   }
-  for (const m of elements(html, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 5000)) {
+  for (const m of elements(markup, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 5000)) {
     out.headings.push({ level: Number(m.name[1]), text: htmlToText(m.inner).slice(0, 120) });
   }
   const headEl = first(blocks(html, 'head', 500000));
@@ -298,7 +325,8 @@ export function parseHtml(html, baseUrl) {
   const body = bodyTag && bodyClose >= bodyTag.end ? html.slice(bodyTag.end, bodyClose) : html;
   const bodyText = htmlToText(body || '');
   out.wordCount = bodyText ? bodyText.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length : 0;
-  out.clientRendered = hasEmptyMount(body || '') && out.wordCount < 150;
+  // An app shell: an empty mount point, or almost no text with scripts that will render it (power.no had 3 words).
+  out.clientRendered = (hasEmptyMount(body || '') && out.wordCount < 150) || (out.wordCount < 15 && out.scripts.length + out.inlineScripts.length > 0);
   return out;
 }
 

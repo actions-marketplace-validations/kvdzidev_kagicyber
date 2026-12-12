@@ -84,11 +84,11 @@ export const KIND_LABEL = { guidance: 'Regulator guidance', practice: 'Good prac
 /** Shared multilingual patterns. */
 export const P = {
   discount: '-\\s?\\d{1,2}\\s?%|promocj|wyprzeda|\\bsale\\b|rabat|soldes|rebajas|saldi|korting|black friday|przecena|stara cena|was \\d',
-  reviews: 'opini[ae]|recenzj|\\breviews?\\b|bewertung|\\bavis\\b|reseñ|recension|beoordeling|★',
-  subscription: 'subskrypc|abonament|subscription|\\babo\\b|abonnement|mitgliedschaft|suscripci|abbonamento|membership|plan miesięczny|monthly plan',
+  reviews: 'opini[ae]|recenzj|customer reviews?|product reviews?|\\d[\\d,.]* reviews?\\b|reviews? \\(\\d|testimonials?|bewertung|\\bavis\\b|reseñ|recension|beoordeling|★',
+  subscription: 'subskrypc|abonament|subscription|\\babo\\b|(?<![\\p{L}])abonnement|mitgliedschaft|suscripci|abbonamento|membership|plan miesięczny|monthly plan',
   newsletter: 'newsletter|subscribe|zapisz się|zapisz sie|anmelden zum|s\'inscrire|suscríbete|iscriviti|mailing list',
   credit: 'rrso|\\bapr\\b|\\btaeg\\b|\\btae\\b|effektiver jahreszins|kredyt|pożyczk|pozyczk|\\bloan|darlehen|\\bprêt|préstamo|prestito|lening|chwilówk',
   kids: 'for kids|for children|dla dzieci|für kinder|pour enfants|para niños|per bambini|age 13|under 13',
-  ugc: 'upload|comment|forum|community|marketplace|post your|komentarz|prześlij|społeczno|hochladen|kommentar|commentaire|comentario',
+  ugc: 'upload|comment|forum|marketplace|post your|komentarz|prześlij|społeczno|hochladen|kommentar|commentaire|comentario',
   chat: 'intercom|drift\\.com|tidio|crisp\\.chat|chatbase|livechatinc|zopim|zendesk|botpress|voiceflow|landbot|chatbot|ai assistant|asystent ai|ki-assistent',
 };

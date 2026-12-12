@@ -84,8 +84,10 @@ test('rights listed after "Your rights:" count as data-subject rights', () => {
 });
 
 test('an icon-only button with an aria-label is a persistent consent control', () => {
-  const base = result({ home: 'Home', siteTypes: ['company'] });
-  const withButton = { ...base, evidence: { ...base.evidence, html: { ...base.evidence.html, buttons: [{ text: '', label: 'Manage settings', id: 'cc-reopen', cls: '' }] } } };
+  const plain = result({ home: 'Home', siteTypes: ['company'] });
+  assert.equal(statusOf(evaluateLaw(plain), 'EU-A3e'), 'na', 'no trackers: no consent to withdraw');
+  const base = { ...plain, inventory: { trackers: [{ name: 'Google Analytics' }] } };
+  const withButton ={ ...base, evidence: { ...base.evidence, html: { ...base.evidence.html, buttons: [{ text: '', label: 'Manage settings', id: 'cc-reopen', cls: '' }] } } };
   assert.equal(statusOf(evaluateLaw(withButton), 'EU-A3e'), 'pass');
   const bannerOnly = { ...base, evidence: { ...base.evidence, html: { ...base.evidence.html, buttons: [{ text: 'Manage settings', label: '', id: '', cls: 'btn' }] } } };
   assert.notEqual(statusOf(evaluateLaw(bannerOnly), 'EU-A3e'), 'pass', "the banner's own settings button is not a persistent control");
@@ -108,6 +110,132 @@ test('HTML entities in page text are decoded once', async () => {
   assert.equal(decodeEntities('A &middot; B &copy; 2026 &ndash; C'), 'A · B © 2026 - C');
   assert.equal(decodeEntities('&amp;middot;'), '&middot;');
   assert.equal(decodeEntities('&unknown; &#39;x&#x27;'), "&unknown; 'x'");
+});
+
+test('e-mail addresses hidden by Cloudflare are decoded', async () => {
+  const { htmlToText } = await import('../src/util.js');
+  const { parseHtml } = await import('../src/html.js');
+  // "privacy@example.com" XOR 0x42, the format Cloudflare's email-protection writes.
+  const hex = '42' + [...'privacy@example.com'].map((c) => (c.charCodeAt(0) ^ 0x42).toString(16).padStart(2, '0')).join('');
+  const html = `<p>Email us at <a href="/cdn-cgi/l/email-protection#${hex}"><span class="__cf_email__" data-cfemail="${hex}">[email&#160;protected]</span></a>.</p>`;
+  assert.match(htmlToText(html), /Email us at privacy@example\.com/);
+  assert.ok(parseHtml(html, 'https://example.com/').links.some((l) => l.href === 'mailto:privacy@example.com'));
+  assert.equal(htmlToText('<span data-cfemail="zz">[email protected]</span>'), '[email protected]', 'invalid data is left alone');
+});
+
+test('a policy that defines "X, Inc." as "we" names the controller', async () => {
+  const { PRIVACY_GROUPS } = await import('../src/checks/compliance.js');
+  const re = new RegExp(PRIVACY_GROUPS.find(([l]) => l === 'controller identity')[1], 'iu');
+  assert.ok(re.test('Replit, Inc., its subsidiaries, and affiliates (“Replit,” “we,” “our,” and/or “us”) value the privacy of'));
+  assert.ok(re.test('Example Ltd ("we", "us") operates this website.'));
+  assert.ok(!re.test('We use Google Analytics, provided by Google (see their policy).'));
+});
+
+test('a consent banner rendered into the subpages is found; a sentence in one policy is not a banner', async () => {
+  const { inventory } = await import('../src/checks/compliance.js');
+  const banner = 'This website uses cookies and similar technologies. You can accept or reject non-essential cookies at any time. Learn more in our Privacy Policy. Reject Got it';
+  const base = { rawHtml: '', html: { text: 'App', scripts: [], inlineScripts: [], iframes: [], styles: [], forms: [] }, home: { setCookies: [] }, scripts: [] };
+  const filler = 'Policy text. '.repeat(30);
+  const shared = inventory({ ...base, pages: [{ text: `${filler} privacy ${banner}` }, { text: `${filler} terms ${banner}` }] });
+  assert.equal(shared.customBanner?.accept, 'Got it');
+  assert.ok(shared.customBanner.reject);
+  const single = inventory({ ...base, pages: [{ text: `${filler} To manage cookies click Got it in the cookie notice.` }, { text: `${filler} terms` }] });
+  assert.equal(single.customBanner, null);
+});
+
+test('a US postal address and corporate form identify a US operator; no signals apply no national law', () => {
+  const j = detectJurisdictions({ host: 'example.com', html: { lang: 'en', metas: {}, hreflang: [], text: 'Build apps' }, pages: [{ kind: 'privacy', text: 'Example, Inc. ("we"). Write to us at 1001 E Hillsdale Blvd, Suite 400, Foster City, CA 94404.' }] });
+  assert.equal(j.list[0].code, 'US');
+  assert.equal(j.list[0].confidence, 'high');
+  const none = detectJurisdictions({ host: 'example.com', html: { lang: 'en', metas: {}, hreflang: [], text: 'Build apps' }, pages: [] });
+  assert.equal(none.global, true);
+  const codes = selectRules({ jurisdictions: none, siteTypes: ['saas'] }).map((s) => s.code);
+  for (const c of ['GB', 'US', 'US-CA']) assert.ok(!codes.includes(c), `${c} must not be guessed`);
+  assert.ok(codes.includes('EU'));
+});
+
+test('register and tax numbers are checked by their check digits', async () => {
+  const { checkIds } = await import('../src/ids.js');
+  const v = (t) => checkIds(t).map((x) => x.valid);
+  assert.deepEqual(v('NIP: 739-303-74-45'), [true]);
+  assert.deepEqual(v('NIP 7393037446'), [false]);
+  assert.deepEqual(v('REGON 123456785'), [true]);
+  assert.deepEqual(v('SIREN 732 829 320, SIRET 732 829 320 00074'), [true, true]);
+  assert.deepEqual(v('SIREN 732829321'), [false]);
+  assert.deepEqual(v('P.IVA 00743110157 / Partita IVA 00743110158'), [true, false]);
+  assert.deepEqual(v('USt-IdNr.: DE136695976'), [true]);
+  assert.deepEqual(v('USt-IdNr DE136695977'), [false]);
+  assert.deepEqual(v('Order 1234567890, call 600 000 000'), [], 'unlabelled numbers are not read');
+});
+
+test('legal links: whole-word short keywords, ranking, and legal texts on another domain of the brand', async () => {
+  const { classifyLink, rankLinks } = await import('../src/collect.js');
+  const { sameBrand } = await import('../src/util.js');
+  assert.ok(!classifyLink({ text: 'Przesyłki międzynarodowe', href: 'https://inpost.pl/inpost-international' }).includes('privacy'), '"rodo" inside "międzynarodowe"');
+  assert.ok(classifyLink({ text: 'RODO', href: '/rodo' }).includes('privacy'));
+  const ranked = rankLinks('privacy', [
+    { text: 'Privacy-focused web analytics for your website', href: 'https://plausible.io/privacy-focused-web-analytics' },
+    { text: 'Privacy settings', href: 'https://www.doctolib.fr/privacy-settings' },
+    { text: 'Privacy', href: 'https://plausible.io/privacy' },
+  ]);
+  assert.equal(ranked[0].href, 'https://plausible.io/privacy');
+  assert.equal(ranked.at(-1).href, 'https://www.doctolib.fr/privacy-settings', 'the consent manager comes last');
+  assert.ok(sameBrand('doctolib.legal', 'www.doctolib.fr'));
+  assert.ok(sameBrand('terms.inpost-group.com', 'inpost.pl'));
+  assert.ok(!sameBrand('google.com', 'inpost.pl'));
+  assert.ok(!sameBrand('abc.de', 'abc.pl'), 'short brand labels are not trusted');
+});
+
+test('jurisdiction: processors, subsidiaries, market lists and geo redirects do not decide the country', () => {
+  const page = (text) => [{ kind: 'privacy', text }];
+  const base = { host: 'example.com', html: { lang: 'en', metas: {}, hreflang: [], text: 'Shop' } };
+  // A German shop's policy lists Google LLC in California: still German, not American.
+  const de = detectJurisdictions({ ...base, host: 'shop.de', html: { ...base.html, lang: 'de' }, pages: page('Verantwortlich: Shop GmbH, HRB 12345, USt-IdNr. DE136695976. Empfänger: Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043.') });
+  assert.equal(de.list[0].code, 'DE');
+  assert.ok(!de.list.some((j) => j.code === 'US'));
+  // A US company with a German subsidiary.
+  const us = detectJurisdictions({ ...base, pages: page('PostHog Inc., 2261 Market St, San Francisco, CA 94114. Our subsidiary PostHog GmbH.') });
+  assert.equal(us.list[0].code, 'US');
+  assert.ok(!us.list.some((j) => j.code === 'DE'));
+  // "US$" is not Singapore dollars; dozens of hreflang alternates are markets, not the operator.
+  const intl = detectJurisdictions({ ...base, html: { ...base.html, text: 'Plans from US$10', hreflang: ['en-gb', 'de-de', 'fr-fr', 'pl-pl', 'es-es', 'sg-sg'].map((lang) => ({ lang })) }, pages: [] });
+  assert.ok(!intl.list.some((j) => j.code === 'SG'));
+  assert.ok(!intl.list.some((j) => ['GB', 'DE', 'FR', 'PL', 'ES'].includes(j.code)));
+  // Redirected from / to /en-pl/ for a visitor in Poland: the PLN prices describe the visitor.
+  const geo = detectJurisdictions({ ...base, input: 'stripe.com', home: { finalUrl: 'https://stripe.com/en-pl' }, html: { ...base.html, lang: 'en-PL', text: 'Pricing 1.5% + 1 zł' }, pages: [] });
+  assert.ok(!geo.list.some((j) => j.code === 'PL'));
+  // An Estonian OÜ.
+  const ee = detectJurisdictions({ ...base, host: 'plausible.io', html: { ...base.html, lang: 'en-US' }, pages: page('Plausible Insights OÜ, registrikood 14709274, Tartu, Estonia.') });
+  assert.equal(ee.list[0].code, 'EE');
+});
+
+test('rule sets: weak signals keep the EU checklist; EU site-type checklists need the EU set', () => {
+  const weak = { list: [{ code: 'US', confidence: 'low', eu: false }], eu: false, global: false };
+  assert.ok(selectRules({ jurisdictions: weak, siteTypes: ['saas'] }).some((s) => s.code === 'EU'));
+  const gb = { list: [{ code: 'GB', confidence: 'high', eu: false }], eu: false, global: false };
+  const codes = selectRules({ jurisdictions: gb, siteTypes: ['fintech', 'saas'] }).map((s) => s.code);
+  assert.ok(codes.includes('GB') && !codes.includes('type:fintech') && !codes.includes('type:saas'), codes.join(','));
+});
+
+test('a year before a word is not a Dutch postcode; a search box is not a data form', async () => {
+  const { findAddress } = await import('../src/checks/compliance.js');
+  assert.equal(findAddress('Copyright 2026 In this release we added'), null);
+  assert.equal(findAddress('Since 2043 An expired token'), null);
+  assert.match(findAddress('Herengracht 1, 1012 AB Amsterdam')[0], /Herengracht 1|1012 AB Amsterdam/);
+});
+
+test('the audited company\'s own scripts are not third-party trackers', async () => {
+  const { inventory } = await import('../src/checks/compliance.js');
+  const inv = inventory({ host: 'posthog.com', rawHtml: '', html: { text: 'x', scripts: [{ src: 'https://posthog.com/theme-init.js' }], inlineScripts: [], iframes: [], styles: [], forms: [] }, home: { setCookies: [] }, scripts: [{ body: 'fetch("https://us.i.posthog.com/e")' }], pages: [] });
+  assert.deepEqual(inv.trackers, []);
+  assert.ok(!inv.dynamicTrackers.includes('PostHog'));
+});
+
+test('a legal page served as PDF makes missing items MANUAL, not FAIL', () => {
+  const base = result({ home: 'Accueil', siteTypes: ['company'] });
+  const law = evaluateLaw({ ...base, jurisdictions: { list: [{ code: 'FR', name: 'France', eu: true, confidence: 'high' }], eu: true, global: false }, evidence: { ...base.evidence, html: { ...base.evidence.html, lang: 'fr' }, pages: [{ kind: 'imprint', url: 'https://doctolib.legal/mentions', status: 200, pdf: true, text: '' }] } });
+  const fr = law.results.filter((r) => r.id.startsWith('FR-') && r.status === 'fail');
+  assert.deepEqual(fr.map((r) => r.id), [], 'no FR row fails on a PDF it could not read');
 });
 
 test('an EU representative is required only from a clearly non-EU operator', () => {

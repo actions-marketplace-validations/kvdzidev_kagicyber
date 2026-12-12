@@ -1,4 +1,5 @@
 import { R, link, text, count, signal, lang, absent, inventory, browserReject, manual, legalForm, P } from './dsl.js';
+import { PRIVACY_WORDS } from '../util.js';
 
 /** Date the rules below were last checked against the primary sources listed in `source`. */
 const CHECKED = '2026-12-07';
@@ -60,7 +61,7 @@ const LATE_2673 = 'Directive (EU) 2023/2673 applies through national law. On 30 
  * lookaheads are anchored at the start, so each scans the text once.
  */
 const SEARCH = 'search|szukaj|wyszukiw|suche|rechercher|buscar|búsqueda|ricerca|zoeken';
-const MULTI_SELLER = 'compare prices|price comparison|porównaj ceny|porównywarka cen|preisvergleich|comparateur de prix|comparador de precios|comparatore di prezzi|prijsvergelijk|marketplace|other sellers|more sellers|all sellers|offers from \\d+|sold by (a )?third[- ]party|inni sprzedawcy|pozostali sprzedawcy|oferty od \\d+|w \\d+ sklepach|weitere anbieter|andere händler|autres vendeurs|otros vendedores|altri venditori|andere verkopers';
+const MULTI_SELLER = 'compare prices|price comparison|porównaj ceny|porównywarka cen|preisvergleich|comparateur de prix|comparador de precios|comparatore di prezzi|prijsvergelijk|marketplace sellers|sellers on (our|the) marketplace|other sellers|more sellers|all sellers|offers from \\d+|sold by (a )?third[- ]party|inni sprzedawcy|pozostali sprzedawcy|oferty od \\d+|w \\d+ sklepach|weitere anbieter|andere händler|autres vendeurs|otros vendedores|altri venditori|andere verkopers';
 const MULTI_SELLER_SEARCH = `^(?=[\\s\\S]*?(?:${SEARCH}))(?=[\\s\\S]*?(?:${MULTI_SELLER}))`;
 
 /** Links of common affiliate networks (outbound offer links that earn a commission). */
@@ -73,7 +74,7 @@ const AFFILIATE_LINKS = 'amzn\\.to|[?&]tag=[\\w.-]+-2\\d(?![\\w])|awin1\\.com|tr
 const PUBLIC_SECTOR = 'biuletyn informacji publicznej|bip\\.[a-z0-9-]+\\.pl|urząd (gminy|miasta|miejski|marszałkowski|wojewódzki)|urzad (gminy|miasta|miejski)|starostwo powiatowe|ministerstwo [a-ząćęłńóśźż]+|official website of the|municipality of|city council|county council|stadtverwaltung|gemeindeverwaltung|gemeindeamt|landratsamt|bundesministerium|landesregierung|hôtel de ville|\\bmairie\\b|ministère de|préfecture de|ayuntamiento de|ministerio de|diputación provincial|comune di|ministero dell|rijksoverheid|câmara municipal|ministério d';
 
 /** The operator says its activity is licensed or supervised (not a GDPR supervisory authority). */
-const AUTHORISATION = 'licensed (and regulated )?by|authori[sz]ed (and regulated )?by|regulated by|supervised by|under the supervision of|licencj[aię] (nr|numer)|zezwoleni[ae] (nr|numer|komisji|prezesa|ministra)|pod nadzorem|erlaubnis nach|konzession|agréé par|autoridad (de supervisión|supervisora)|autorizad[ao] por|autorità di vigilanza|autorizzat[ao] da|vergunning van';
+const AUTHORISATION = 'licensed (and regulated )?by|authori[sz]ed and regulated by|authori[sz]ed by the [\\w ]{0,40}(authority|commission|bank|regulator)|regulated by|supervised by|under the supervision of|licencj[aię] (nr|numer)|zezwoleni[ae] (nr|numer|komisji|prezesa|ministra)|pod nadzorem|erlaubnis nach|konzession|agréé par|autoridad (de supervisión|supervisora)|autorizad[ao] por|autorità di vigilanza|autorizzat[ao] da|vergunning van';
 
 /** Regulated professions (E-Commerce Directive art. 5(1)(f)). */
 const PROFESSION = 'adwokat|radc(a|y) prawn|notariusz|\\bnotary\\b|attorney at law|solicitor|barrister|rechtsanwalt|steuerberater|wirtschaftsprüfer|doradc(a|y) podatkow|biegł(y|ego) rewident|lekarz (dentysta|specjalista)|gabinet (lekarski|stomatologiczny)|zahnarzt|\\bavocat\\b|expert-comptable|\\babogado\\b|\\bavvocato\\b|commercialista|\\badvocaat\\b|izb(a|y) (lekarsk|adwokack|radców|notarialn)|(rechtsanwalts|ärzte|steuerberater)kammer|chartered accountant|kancelaria (prawna|adwokacka|radcy|notarialna)';
@@ -120,18 +121,18 @@ export const EU = [
   // A2 - privacy notice content (GDPR art. 13)
   R('EU-A2a', 'Privacy notice: controller, purposes and legal bases', 3, 'GDPR art. 13(1)(a), (c), (d)',
     count({ where: 'privacy', groups: [
-      ['controller identity', 'controller|administrator(em)? (danych|jest)|administratorem|verantwortlich|responsable du traitement|titular|titolare|verwerkingsverantwoordelijke|responsável pelo tratamento'],
-      ['purposes', 'purpose|cel(u|ach|em)? przetwarzania|w celu|zweck|finalit|propósito|finalidad|\\bdoel|finalidade'],
-      ['legal basis', 'legal basis|lawful basis|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal'],
+      ['controller identity', `controller|administrator(em)? (danych|jest)|administratorem|verantwortlich|responsable du traitement|titular|titolare|verwerkingsverantwoordelijke|responsável pelo tratamento|${PRIVACY_WORDS.controller}`],
+      ['purposes', `purpose|cel(u|ach|em)? przetwarzania|w celu|zweck|finalit|propósito|finalidad|\\bdoel|finalidade|${PRIVACY_WORDS.purposes}`],
+      ['legal basis', `legal bas(is|es)|lawful bas(is|es)|legitimate interests?|podstaw(a|ą|ie|y) (prawn|przetwarzania)|art\\.? ?6|rechtsgrundlage|base (légale|juridique)|base jurídica|base giuridica|rechtsgrond|base legal|${PRIVACY_WORDS.basis}`],
     ] }), 'Name the controller and list each purpose with its legal basis (art. 6 GDPR), including the legitimate interests pursued where art. 6(1)(f) is relied on.', unverified(S.gdpr)),
   R('EU-A2b', 'Privacy notice: recipients and international transfers', 2, 'GDPR art. 13(1)(e); art. 13(1)(f) where applicable',
     // Not expressible yet: the transfers group should be required only when the inventory found non-EEA providers.
     count({ where: 'privacy', min: 2, groups: [
-      ['recipients', 'recipient|odbiorc|empfänger|destinataire|destinatario|ontvanger|destinatários|processor|podmiot(y|om) przetwarzaj'],
-      ['transfers / safeguards', 'third countr|outside the (EEA|EU|European)|państw(a|ach) trzecich|poza (EOG|Europejski|UE)|drittland|pays tiers|terceros países|paesi terzi|derde landen|países terceiros|standard contractual|\\bSCC|Data Privacy Framework|adequacy'],
+      ['recipients', `recipient|odbiorc|empfänger|destinataire|destinatario|ontvanger|destinatários|processor|podmiot(y|om) przetwarzaj|${PRIVACY_WORDS.recipients}`],
+      ['transfers / safeguards', 'third countr|outside the (EEA|EU|European)|państw(a|ach) trzecich|poza (EOG|Europejski|UE)|drittl(a|ä)nd|drittstaat|angemessenheitsbeschluss|standardvertragsklausel|pays tiers|clauses contractuelles types|décision d.adéquation|terceros países|cláusulas contractuales tipo|terceros países|paesi terzi|derde landen|países terceiros|standard contractual|standard data protection clauses|binding corporate rules|transfers? of (your )?personal (data|information)|international (data )?transfers?|\\bSCC|Data Privacy Framework|adequacy'],
     ] }), 'List recipients (incl. processors such as hosting, analytics, form tools). Where data goes outside the EEA (e.g. Google, Meta, US form tools), explain the transfer and the safeguard used.', unverified(S.gdpr)),
   R('EU-A2c', 'Privacy notice: retention periods', 2, 'GDPR art. 13(2)(a)',
-    text('retention|retain|stored for|kept for|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação', 'privacy'),
+    text('retention|retain|stored for|kept for|how long (we|do we|will we) (keep|store|hold)|(keep|store|hold) [^.]{0,60}\\bfor (up to )?\\d+ (years?|months?|days)|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação', 'privacy'),
     'State how long each category of data is kept, or the criteria used.', unverified(S.gdpr)),
   R('EU-A2d', 'Privacy notice: data-subject rights and complaint', 3, 'GDPR art. 13(2)(b)-(d); (c) only for processing based on consent',
     count({ where: 'privacy', min: 3, groups: [
@@ -160,7 +161,11 @@ export const EU = [
   R('EU-A3d', 'A way to refuse on the first layer, not visually inferior to "Accept all"', 3, 'EDPB Cookie Banner Taskforce report (18 Jan 2023) and national regulator guidance (CNIL, AEPD, Garante, DSB, APD/GBA, CNPD, Traficom) interpreting Directive 2002/58/EC art. 5(3) and GDPR art. 4(11)', browserReject(),
     'If the first layer offers "Accept all", offer a way to refuse on that same layer that is not visually inferior. The same size and style for both buttons is advisable, not a legal test.', { kind: 'guidance', ...ok(S.edpbBanner) }),
   R('EU-A3e', 'Persistent way to change or withdraw cookie consent', 2, 'GDPR art. 7(3)',
-    { type: 'link', keywords: ['cookie settings', 'cookie preferences', 'ustawienia cookies', 'ustawienia plików cookie', 'preferencje', 'cookie-einstellungen', 'paramètres des cookies', 'gestion des cookies', 'configuración de cookies', 'impostazioni cookie', 'privacy settings', 'manage consent', 'zarządzaj zgodami'], orCmp: true },
+    { type: 'link', keywords: ['cookie settings', 'cookie preferences', 'ustawienia cookie', 'ustawienia cookies', 'ustawienia plików cookie', 'preferencje', 'cookie-einstellungen', 'paramètres des cookies', 'gestion des cookies', 'configuración de cookies', 'impostazioni cookie', 'privacy settings', 'manage consent', 'zarządzaj zgodami',
+      'dostosuj zgody', 'zmień zgody', 'zmień ustawienia cookies', 'ustawienia prywatności', 'zarządzaj cookies', 'gérer mes cookies', 'gérer les cookies', 'gérer mes choix',
+      'cookie-instellingen', 'cookie instellingen', 'cookies beheren', 'cookievoorkeuren', 'privacy choices', 'your privacy choices', 'manage cookies', 'consent preferences',
+      'datenschutzeinstellungen', 'privatsphäre-einstellungen', 'cookie einstellungen', 'preferencias de cookies', 'gestionar cookies', 'impostazioni dei cookie', 'gestisci cookie',
+      'cookieindstillinger', 'evästeasetukset', 'cookie-inställningar', 'informasjonskapsler'], orCmp: true },
     'Add a footer link or a floating consent-manager icon that reopens the consent settings.', unverified(S.gdpr)),
   R('EU-A3f', 'Cookie information (purposes, providers, lifetimes)', 1, 'Directive 2002/58/EC art. 5(3); CJEU C-673/17 Planet49', signal('cookie-info'),
     'Describe each cookie: name, provider, purpose and lifetime.', unverified(S.planet49)),
@@ -216,7 +221,7 @@ export const SHOP = [
     'Publish the terms of sale and the pre-contract information before the order, in a form the consumer can store and reproduce, and link them in the footer and at checkout.', { applies: 'shop', ...ok(S.ecd, S.crd) }),
   R('SHOP-02', '14-day right of withdrawal explained', 3, 'Directive 2011/83/EU art. 6(1)(h), (i), (k), art. 9-16',
     count({ where: 'any', groups: [
-      ['14-day period', '14 (dni|days|tage|jours|días|giorni|dagen|dias|päivää|dagar)|czternast'],
+      ['14-day period', '14[\\s-]?(kalendarzowych |calendar )?(dni|days|tagen?|tägig|jours|días|giorni|dagen|dias|päivää|dagar|dage)|czternast|fourteen days|vierzehn tage|quatorze jours|catorce días|quattordici giorni|veertien dagen|catorze dias|fjorton dagar|fjorten dage'],
       ['withdrawal', 'odstąpi|odstapi|withdraw|cancel|widerruf|rétractation|desistimiento|recesso|herroeping|livre resolução|peruutus|ångerrätt'],
     ] }), 'Explain the 14-day withdrawal right, how to exercise it, return costs and exceptions. For goods without that right (e.g. personalised products), say clearly that it does not apply.',
     { applies: 'shop', withdrawal: 'info', note: 'Consumer law: not required from shops selling only to businesses.', ...unverified(S.crd) }),
@@ -228,7 +233,7 @@ export const SHOP = [
     'Add a function labelled "withdraw from contract here" (or equivalent), available throughout the withdrawal period, leading to a "confirm withdrawal" step, and send an acknowledgement on a durable medium. It may sit in the customer account: check there if no public link is found.',
     { applies: ['shop', 'saas', 'fintech'], withdrawal: 'form', missing: 'partial', effectiveFrom: '2026-06-19', note: LATE_2673, ...ok(S.d2673) }),
   R('SHOP-05', 'Price reductions show the lowest price of the last 30 days', 3, 'Directive 98/6/EC art. 6a(1)-(2), inserted by Directive (EU) 2019/2161; applies from 28 May 2022',
-    text('najniższa cena z (ostatnich )?30 dni|najnizsza cena|lowest price (in|of|from|during) the (last|previous|prior) 30 days|30-day low|niedrigste(r)? (gesamt)?preis der letzten 30 tage|prix le plus bas (des|pratiqué au cours des) 30 derniers jours|precio más bajo (de|en) los últimos 30 días|prezzo più basso (degli|negli) ultimi 30 giorni|laagste prijs (van|in) de afgelopen 30 dagen'),
+    text('najni(ż|z)sza cena( z (ostatnich )?30 dni| przed obniżk|[^.]{0,80}cena regularna)|najnizsza cena|lowest price (in|of|from|during) the (last|previous|prior) 30 days|30-day low|niedrigste(r)? (gesamt)?preis der letzten 30 tage|prix le plus bas (des|pratiqué au cours des) 30 derniers jours|precio más bajo (de|en) los últimos 30 días|prezzo più basso (degli|negli) ultimi 30 giorni|laagste prijs (van|in) de afgelopen 30 dagen'),
     'Next to every announced price reduction, show the lowest price applied in the 30 days before the reduction.',
     { applies: 'shop', trigger: P.discount, missing: 'partial', note: 'Member States may provide derogations (art. 6a(3)-(5)), e.g. for perishable goods, goods on the market for less than 30 days or progressive reductions. Penalties are national (art. 8 sets only criteria).', ...ok(S.omnibus) }),
   R('SHOP-06', 'Reviews: statement on whether and how they are verified', 2, 'Directive 2005/29/EC art. 7(6), Annex I points 23b-23c (inserted by Directive (EU) 2019/2161)',
@@ -236,11 +241,11 @@ export const SHOP = [
     'Where the shop gives access to consumer reviews of products, state next to the reviews whether and how you check that they come from consumers who used or bought the product.', { applies: 'shop', trigger: P.reviews, missing: 'partial', ...ok(S.omnibus) }),
   R('SHOP-07', 'Delivery costs and payment methods stated', 2, 'Directive 2011/83/EU art. 6(1)(e), (g); art. 8(3)',
     count({ groups: [
-      ['delivery', 'dostaw|wysyłk|delivery|shipping|versand|lieferung|livraison|envío|spedizione|verzending'],
-      ['payment methods', 'płatno|platnosc|payment|zahlung|paiement|\\bpago|pagamento|betaling|BLIK|PayPal|Przelewy24|Klarna'],
+      ['delivery', 'dostaw|wysyłk|delivery|shipping|versand|lieferung|livraison|envío|spedizione|verzending|bezorg|levering|entrega|levering|frakt|toimitus'],
+      ['payment methods', 'płatno|platnosc|payment|zahlung|paiement|\\bpago|pagamento|betaling|betalen|iDEAL|Bancontact|BLIK|PayPal|Przelewy24|Klarna|maksutapa|betalingsmåde'],
     ] }), 'State delivery costs, restrictions and accepted payment methods at the latest at the start of ordering.', { applies: 'shop', ...unverified(S.crd) }),
   R('SHOP-08', 'Complaints and the legal guarantee of conformity explained', 2, 'Directive 2011/83/EU art. 6(1)(g), (l), (m); Directive (EU) 2019/771 art. 10',
-    text('reklamacj|rękojm|rekojm|complaint|warranty|legal guarantee|gewährleistung|mängel|garantie légale|garantía|garanzia legale|conformit'),
+    text('reklamacj|rękojm|rekojm|complaint|warranty|legal guarantee|gewährleistung|mängel|garantie légale|garantía|garanzia legale|conformit|klacht|wettelijke garantie|garantie|reclamatie|reklamation|reklamace|reklamaatio'),
     'Explain the legal guarantee of conformity (at least 2 years; longer in some Member States) and the complaint procedure.', { applies: 'shop', ...ok(S.ecgt, S.sgd) }),
   R('SHOP-08b', 'Harmonised notice on the legal guarantee of conformity', 2, 'Directive 2011/83/EU art. 6(1)(l) with the harmonised notice under art. 22a, as amended by Directive (EU) 2024/825; applies from 27 Sep 2026',
     manual('Check the pre-contract information and product pages for the harmonised notice on the legal guarantee of conformity (CRD art. 22a).'),
@@ -249,7 +254,7 @@ export const SHOP = [
   R('SHOP-09', 'No outdated link to the closed EU ODR platform', 1, 'Regulation (EU) 2024/3228 art. 1 (repeals Regulation (EU) No 524/2013 from 20 Jul 2025), art. 2(2)',
     absent('ec\\.europa\\.eu/consumers/odr|platforma ODR|OS-Plattform|plateforme RLL'), 'The link to the closed ODR platform is outdated: remove it. ADR information is covered by SHOP-15.', { applies: 'shop', missing: 'partial', kind: 'practice', ...ok(S.odrRepeal) }),
   R('SHOP-10', 'Accessibility information for e-commerce (EAA)', 2, 'Directive (EU) 2019/882 art. 4(3), (5), art. 13(2), Annex V; applies from 28 Jun 2025',
-    link('accessibility', 'dostępność', 'deklaracja dostępności', 'barrierefreiheit', 'accessibilité', 'accesibilidad', 'accessibilità', 'toegankelijkheid'),
+    link('accessibility', 'dostępność', 'deklaracja dostępności', 'barrierefreiheit', 'barrierefrei', 'accessibilité', 'accesibilidad', 'accessibilità', 'toegankelijkheid', 'tilgængelighed', 'tillgänglighet', 'saavutettavuus', 'tilgjengelighet', 'acessibilidade', 'přístupnost'),
     'Consumer e-commerce services: publish how the service meets the accessibility requirements. Microenterprises (fewer than 10 persons and annual turnover or balance sheet total not exceeding EUR 2 million) providing services are exempt.',
     { applies: 'shop', missing: 'partial', effectiveFrom: '2025-06-28', note: 'Penalties are national (art. 30).', ...ok(S.eaa) }),
   R('SHOP-11', 'Order button states the obligation to pay', 3, 'Directive 2011/83/EU art. 8(2), second subparagraph', manual('Go through checkout to the last step: the button must read e.g. "Order with obligation to pay" (national wording).'),
@@ -311,7 +316,7 @@ export const FINTECH = [
     'Show the standard CFD risk warning with the firm-specific loss percentage.', { applies: 'fintech', trigger: '\\bCFDs?\\b', note: 'The warning is a national measure in each Member State. A FAIL fits CFD providers; for affiliates it is PARTIAL.', ...ok(S.esma796, S.mifir) }),
   R('FIN-07', 'Crypto: MiCA white papers, risk warnings and marketing labels', 2, 'Regulation (EU) 2023/1114 (MiCA) art. 59, art. 66(2)-(3), (5) (crypto-asset service providers); art. 7, 29, 53 (marketing communications of offerors and issuers); the transitional period under art. 143(3) ended by 1 Jul 2026 at the latest',
     text('\\bMiCA\\b|white ?paper|\\bCASP\\b|crypto-asset service provider'),
-    'Offerors and issuers: publish the white paper and label marketing communications. Crypto-asset service providers: link the white papers of the crypto-assets offered, warn about the risks and publish the information on climate and environmental impact.', { applies: 'fintech', trigger: 'crypto|kryptowalut|bitcoin|\\btoken', missing: 'partial', ...ok(S.mica) }),
+    'Offerors and issuers: publish the white paper and label marketing communications. Crypto-asset service providers: link the white papers of the crypto-assets offered, warn about the risks and publish the information on climate and environmental impact.', { applies: 'fintech', trigger: 'crypto|kryptowalut|bitcoin|stablecoin|e-money tokens?|asset-referenced tokens?|tokens? (sale|offering|holders)|\\bICO\\b', missing: 'partial', ...ok(S.mica) }),
   R('FIN-08', 'Complaint procedure and financial ADR', 2, 'Directive (EU) 2015/2366 (PSD2) art. 101(1)-(4); Directive 2013/11/EU art. 13',
     text('reklamacj|complaint|beschwerde|réclamation|reclamación|reclamo|Rzecznik Finansowy|Financial Ombudsman|Ombudsmann|médiateur|FIN-NET'), 'Describe the complaint procedure, deadlines and the competent financial ADR body.',
     { applies: 'fintech', missing: 'partial', note: 'Payment service providers must give the ADR information on their website (PSD2 art. 101(4)): for them a missing statement is a FAIL.', ...ok(S.psd2) }),

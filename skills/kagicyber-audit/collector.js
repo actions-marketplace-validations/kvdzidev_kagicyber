@@ -65,7 +65,7 @@
     ["Google OAuth client secret", "high", /\bGOCSPX-[0-9A-Za-z_-]{20,}/g, ["gocspx-"]],
     ["Google OAuth refresh token", "high", /\b1\/\/0[A-Za-z0-9_-]{40,}/g, ["1//0"]],
     ["Mapbox secret token", "high", /\bsk\.eyJ[A-Za-z0-9_.-]{20,}/g, ["sk.eyj"]],
-    ["Private key", "critical", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g, ["private key"]],
+    ["Private key", "critical", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----(?:\s|\\[rn])+(?:[A-Za-z0-9-]+: [^\n\\]{1,80}(?:\s|\\[rn])+)*[A-Za-z0-9+/=]{40}/g, ["private key"]],
     ["age secret key", "critical", /\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b/g, ["age-secret-key-"]],
     ["Credentials in connection URL", "critical", /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqps?):\/\/[^\s:/@'"`]{1,256}:[^\s@'"`]{1,256}@[^\s'"`]{1,256}/g, ["postgres","mysql","mongodb","redis","amqp"]],
     ["JWT", "review", /\beyJ[A-Za-z0-9_-]{8,4096}\.eyJ[A-Za-z0-9_-]{8,8192}\.[A-Za-z0-9_-]{8,4096}/g, ["eyj"]],

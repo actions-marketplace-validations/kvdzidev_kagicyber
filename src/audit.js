@@ -1,5 +1,5 @@
 import { Fetcher } from './http.js';
-import { collect, normalizeTarget } from './collect.js';
+import { collect, normalizeTarget, classifyLink } from './collect.js';
 import { browserConsentTest } from './browser.js';
 import { runSecurityChecks, assignIds } from './checks/security.js';
 import { runComplianceChecks, detectSiteTypes, bundleStrings } from './checks/compliance.js';
@@ -88,7 +88,7 @@ export async function audit(target, opts = {}) {
   const jurisdictions = detectJurisdictions(ev);
   const pj = penaltyJurisdiction(jurisdictions, opts.country);
   const findings = assignIds([...runSecurityChecks(ev), ...extra]);
-  const { checks, inventory } = runComplianceChecks(ev, types, { tech });
+  const { checks, inventory } = runComplianceChecks(ev, types, { tech, jurisdictions });
   const seo = runSeoChecks(ev, { tech });
   const host = ev.host;
   for (const c of checks) {
@@ -122,6 +122,7 @@ export async function audit(target, opts = {}) {
       dynamicTrackers: inventory.dynamicTrackers,
       consentManagers: inventory.cmps.map((c) => c.name),
       customBanner: inventory.customBanner,
+      consentHints: inventory.consentHints,
       consentModeDenied: inventory.consentModeDenied,
       embeds: inventory.embeds,
       googleFonts: inventory.googleFonts,
@@ -286,9 +287,11 @@ function slimEvidence(ev) {
       hreflang: ev.html.hreflang,
       canonical: ev.html.canonical,
       headings: ev.html.headings.slice(0, 60),
-      links: ev.html.links.slice(0, 400),
+      // The first 400 links, every legal or consent link after them, and the last 300 (the footer, where a large shop
+      // puts "Impressum", "Vertrag widerrufen" or "Barrierefreiheit" after hundreds of product links).
+      links: slimLinks(ev.html.links),
       // Named buttons only (aria-label, title or id, or a consent-related class): the law checks look for consent controls.
-      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls)).slice(0, 100),
+      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls) || (b.tag === 'a' && /cookie|consent|zgod|privacy|prywatno|datenschutz|einwilligung|ciasteczk|choices/i.test(b.text || ''))).slice(0, 100),
       scripts: ev.html.scripts.map((s) => ({ src: s.src, gated: s.gated, integrity: !!s.integrity })),
       iframes: ev.html.iframes,
       forms: ev.html.forms.map(({ innerHtml: _html, ...f }) => f),
@@ -318,4 +321,13 @@ function slimEvidence(ev) {
     subdomains: ev.subdomains || null,
     browser: ev.browser ? { ...ev.browser, renderedPages: undefined } : null,
   };
+}
+
+/** The links kept in the evidence (the law rules read them): see the comment where it is called. */
+export function slimLinks(links) {
+  if (links.length <= 700) return links;
+  const head = links.slice(0, 400);
+  const tail = links.slice(-300);
+  const middle = links.slice(400, -300).filter((l) => classifyLink(l).length || /cookie|consent|einstellung|zgod|ustawienia|préférences|privacy/i.test(`${l.text} ${l.href}`)).slice(0, 200);
+  return [...head, ...middle, ...tail];
 }

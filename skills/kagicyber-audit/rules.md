@@ -93,7 +93,7 @@ Penalties: AGCM unfair commercial practices (Codice del consumo art. 27): admini
 - IT-02 [3] Cookie banner: an X that closes it without consent, or "Rifiuta". D.Lgs. 196/2003 art. 122; Garante, Linee guida cookie 10.06.2021 (doc. web 9677876) §7.1 (MANUAL)
 - IT-03 [2] Footer link to change cookie choices. Garante, Linee guida cookie §7.1 (footer link); GDPR art. 7(3)
 - IT-04 [2] Privacy notice in Italian (when targeting Italy). GDPR art. 12(1) (clear and plain language)
-- IT-05 [1] Registro delle imprese (office and number) and paid-up capital. Art. 2250 c.c.: registered office, register office and number, paid-up share capital; the REA number is not required (verify)
+- IT-05 [1] Registro delle imprese (office and number) and paid-up capital. Art. 2250 c.c.: registered office, register office and number, paid-up share capital; the REA number is not required (N/A unless mentioned on the site; verify)
 - Folded into core rows (add to their legal basis): C-07: D.Lgs. 196/2003 art. 122
 
 ## Spain (ES)
@@ -133,7 +133,7 @@ Penalties: ACM / AP (Telecommunicatiewet art. 11.7a): up to EUR 900,000 per viol
 
 Penalties: S.I. 336/2011 reg. 5 (cookies): enforcement notice (reg. 17); failing to comply with the notice is an offence with a class A fine on summary conviction (reg. 17(10), 27(1)); where personal data are processed, the DPC under the GDPR up to EUR 20M or 4%; S.I. 336/2011 reg. 13 (marketing): class A fine on summary conviction; on indictment up to EUR 250,000 (legal entity) or EUR 50,000 (individual); each message is a separate offence (reg. 13(13)(b), 13(15)) (criminal); Companies Act 2014 s. 151(6): category 4 offence by the company and every officer in default (criminal)
 
-- IE-02 [2] Name, legal form, place of registration, number and registered office. Companies Act 2014 s. 151(2), (4)
+- IE-02 [2] Name, legal form, place of registration, number and registered office. Companies Act 2014 s. 151(2), (4) (N/A unless mentioned on the site)
 - IE-03 [2] Marketing e-mail consent (criminal offence). S.I. 336/2011 reg. 13(1), (11), (12) (each message is a separate offence, reg. 13(13)(b)) (N/A unless mentioned on the site; MANUAL)
 - IE-04 [1] Paid-up share capital when share capital is mentioned. Companies Act 2014 s. 151(3)-(4) (N/A unless mentioned on the site)
 - IE-L [2] Consumer and privacy information in the local language. GDPR art. 12(1)

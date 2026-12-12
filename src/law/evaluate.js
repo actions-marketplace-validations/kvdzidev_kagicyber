@@ -1,10 +1,11 @@
 import { buildContext, detectLang } from './context.js';
 import { primaryLang, unsupportedLang, langNote, langName, COUNTRY_LANGS } from './lang.js';
-import { KIND_LABEL } from './dsl.js';
+import { KIND_LABEL, P } from './dsl.js';
 import { selectRules, NAMES } from './rules.js';
 import { rowPenalty } from './exposure.js';
-import { countryInfo } from '../jurisdiction.js';
+import { countryInfo, outsideEu } from '../jurisdiction.js';
 import { complianceScore } from '../score.js';
+import { privacyQuality, blockedStatus } from '../util.js';
 
 /**
  * Law engine: evaluates the country, EU-extended and site-type rule sets against the evidence of an audit.
@@ -33,14 +34,39 @@ function snippet(text, re) {
 /** Evaluate one rule against the context. Returns { status, evidence }. */
 export function evaluateRule(rule, ctx) {
   const c = rule.check;
-  const miss = (evidence) => ({ status: rule.missing, evidence });
+  // When the page a rule reads (or, for "any", one of the legal pages) is a PDF, a missing item may be in it.
+  const pickKind = (kinds) => (kinds?.size && ['text', 'count'].includes(c.type) ? (['any', 'legal'].includes(c.where) || !c.where ? [...kinds.keys()].find((k) => ['imprint', 'privacy', 'terms'].includes(k)) : kinds.has(c.where) ? c.where : null) : null);
+  const pdf = pickKind(ctx.pdfKinds);
+  // A legal notice whose HTML holds only the site's menu (volkswagen.de loads the Impressum text by script).
+  const unread = !pdf && pickKind(ctx.unreadKinds);
+  // A legal page the server refused to the audit (HTTP 429 from thomann.de's rate limit, a WAF's 403): unknown, not missing.
+  const blocked = !pdf && !unread && pickKind(ctx.blockedKinds);
+  // A homepage rendered by JavaScript with no legal links in its HTML (open.spotify.com: 0 links): the footer exists
+  // only in the browser, so "no page" or "no link" is unknown, not missing.
+  const shell = ctx.ev?.html?.clientRendered && !(ctx.ev?.pages || []).length && ['text', 'count', 'link', 'lang'].includes(c.type);
+  const miss = (evidence) =>
+    pdf
+      ? { status: 'manual', evidence: `${evidence} The ${pdf} page is a PDF, which was not read: check it there.` }
+      : unread
+        ? { status: 'manual', evidence: `${evidence} The ${unread} page's HTML has no address, e-mail or register number, so its content is probably loaded by JavaScript: run with --browser or check it manually.` }
+      : blocked
+        ? { status: 'manual', evidence: `${evidence} The ${blocked} page answered HTTP ${ctx.blockedKinds.get(blocked)} (rate limit, bot protection or server error), so it was not read: check it in a browser.` }
+      : shell && rule.missing !== 'manual'
+        ? { status: 'manual', evidence: `${evidence} The homepage is rendered by JavaScript and its links are not in the HTML: run with --browser or check manually.` }
+        : { status: rule.missing, evidence };
   switch (c.type) {
     case 'link': {
       const kws = c.keywords.map((k) => k.toLowerCase());
+      // A control to withdraw cookie consent is needed only where consent is asked for something.
+      const inv = ctx.inventory;
+      if (c.orCmp && !(inv.trackers || []).length && !(inv.dynamicTrackers || []).length && !(inv.embeds || []).length && !(inv.consentManagers || []).length && !(ctx.browser?.trackerRequests || []).length && !(ctx.browser?.trackerCookies || []).length) {
+        return { status: 'na', evidence: 'No trackers, embeds or consent manager detected: no cookie consent to withdraw.' };
+      }
       // Same-site links only: a link to another company's legal notice is not this site's.
       const hit = ctx.siteLinks.find((l) => kws.some((k) => l.text.includes(k) || l.href.includes(k.replace(/\s+/g, '-')) || l.href.includes(k)));
       if (hit) {
         const page = ctx.pageAt(hit.raw.href);
+        if (page && page.status && page.status !== 200 && blockedStatus(page.status)) return { status: 'manual', evidence: `Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href} found, but the page answered HTTP ${page.status} (rate limit, bot protection or server error): check it in a browser.` };
         if (page && page.status && page.status !== 200) return miss(`Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href} returned HTTP ${page.status}.`);
         return { status: 'pass', evidence: `Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href}` };
       }
@@ -49,7 +75,11 @@ export function evaluateRule(rule, ctx) {
         // says it reopens the banner. The banner's own "Manage settings" button has neither and is not counted.
         const reopen = /re-?open|revisit|(cookie|consent|privacy)[-_ ]?(settings|preferences|manage|button|icon)/i;
         const named = (b) => b.label && (kws.some((k) => b.label.toLowerCase().includes(k)) || /cookie|consent|privacy|manage (settings|preferences)|zgod|ciasteczk/i.test(b.label));
-        const btn = (ctx.ev.html?.buttons || []).find((b) => named(b) || reopen.test(b.id) || reopen.test(b.cls));
+        // A footer "link" that is really a script control (<a href="#">Cookie settings</a>) counts by its text; a <button>
+        // with the same text is usually the banner's own second-layer button, which is gone once the visitor chooses.
+        // A <button> styled as a footer item ("footer__buttonCookie" on ing.pl) stays on the page like a link.
+        const linkLike = (b) => (b.tag === 'a' || /footer/i.test(`${b.cls || ''} ${b.id || ''}`)) && kws.some((k) => (b.text || '').toLowerCase().includes(k));
+        const btn = (ctx.ev.html?.buttons || []).find((b) => named(b) || linkLike(b) || reopen.test(b.id) || reopen.test(b.cls));
         if (btn) return { status: 'pass', evidence: `Button "${btn.label || btn.text || btn.id}"${btn.id ? ` (#${btn.id})` : ''} reopens the consent settings.` };
       }
       if (c.orCmp && ctx.inventory.consentManagers?.length) return { status: 'manual', evidence: `${ctx.inventory.consentManagers.join(', ')} found in the site code; check that it offers a control to re-open the consent settings that stays visible.` };
@@ -67,6 +97,8 @@ export function evaluateRule(rule, ctx) {
     case 'count': {
       const t = ctx.texts[c.where] ?? ctx.texts.any;
       if (!t) return miss(`No ${c.where} page could be read.`);
+      // A privacy page with text but almost none of the art. 13 items: loaded by JavaScript, or a summary page.
+      if (c.where === 'privacy' && privacyQuality(t) <= 1 && t.length >= 300 && !unsupportedLang(ctx.textLang?.('privacy'))) return { status: 'manual', evidence: 'The privacy page has almost none of the expected items: the policy may be loaded by JavaScript or be on another page it links to. Check it in a browser.' };
       const found = [];
       const missing = [];
       for (const [label, p] of c.groups) (rx(p).test(t) ? found : missing).push(label);
@@ -136,10 +168,10 @@ export function evaluateRule(rule, ctx) {
     case 'legal-form': {
       const e = ctx.entity;
       if (e.kind === 'company') return { status: 'pass', evidence: `Operator: "${e.evidence.slice(0, 120)}"` };
-      if (e.kind === 'sole-trader') return { status: 'manual', evidence: `Looks like a sole trader (${e.fromNip ? 'a NIP without any company form' : `"${e.evidence}"`}): the owner's first and last name with the business name are required; a company form such as sp. z o.o. is not.` };
+      if (e.kind === 'sole-trader') return { status: 'manual', evidence: `Looks like a sole trader (${e.fromNip ? 'a NIP without any company form' : `"${e.evidence}"`}): the owner's first and last name with the business name are required; a company form is not.` };
       const t = ctx.texts.any;
       for (const p of c.patterns) if (rx(p).test(t)) return { status: 'manual', evidence: `A legal form appears only next to another company (${snippet(t, rx(p)).slice(0, 100)}${e.ignored.length ? `, e.g. ${e.ignored[0].slice(0, 80)}` : ''}); the operator's own name and form were not found.` };
-      return miss('No operator name with a legal form, and no sole-trader details (name and NIP), found.');
+      return miss('No operator name with a legal form, and no sole-trader details (owner\'s name and tax or register number), found.');
     }
     case 'pl-registry': {
       const e = ctx.entity;
@@ -190,13 +222,15 @@ function entityGate(rule, ctx) {
 function withdrawalOverride(rule, ctx, r) {
   const w = ctx.withdrawal;
   if (!rule.withdrawal || (r.status !== 'fail' && r.status !== 'partial')) return r;
+  // National law is cited only for its country: a German shop is not pointed at the Polish consumer-rights act.
+  const pl = (ctx.jurisdictions?.list || []).some((j) => j.code === 'PL' && j.confidence !== 'low');
   if (w.allExcluded) {
-    const basis = 'CRD art. 16 and art. 6(1)(k); in Poland art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta for personalised goods';
+    const basis = `CRD art. 16 and art. 6(1)(k)${pl ? '; in Poland art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta for personalised goods' : ''}`;
     if (rule.withdrawal === 'info') return { status: 'pass', evidence: `The site says the right of withdrawal does not apply: "${w.excluded.slice(0, 120)}". For excluded goods (${basis}) this statement is the information the law requires.` };
     return { status: 'manual', evidence: `The site says the right of withdrawal does not apply ("${w.excluded.slice(0, 100)}")${w.personalised ? ` and sells personalised products ("${w.personalised.slice(0, 60)}")` : ''}. A withdrawal form or function is only needed for products that can be withdrawn from; confirm that every product is excluded.` };
   }
   if (w.personalised && !w.excluded && rule.withdrawal === 'info') {
-    return { ...r, evidence: `${r.evidence} Personalised products seen ("${w.personalised.slice(0, 60)}"): if the right of withdrawal does not apply to them (CRD art. 16(c); art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta), say so clearly before the order; that statement satisfies this row for those products.` };
+    return { ...r, evidence: `${r.evidence} Personalised products seen ("${w.personalised.slice(0, 60)}"): if the right of withdrawal does not apply to them (CRD art. 16(c)${pl ? '; art. 38 ust. 1 pkt 3 ustawy o prawach konsumenta' : ''}), say so clearly before the order; that statement satisfies this row for those products.` };
   }
   return r;
 }
@@ -255,6 +289,29 @@ function kindGate(rule, r, setCode) {
   return r;
 }
 
+/**
+ * The EU checklists on an operator that looks established outside the EU/EEA (a Toronto pizzeria, a US restaurant):
+ * EU law binds it only under GDPR art. 3(2) and the targeting tests of the consumer directives, which a scan cannot
+ * settle. A failure is PARTIAL with that condition stated.
+ */
+/**
+ * Subscription rules look for a subscription in what the site offers, and company-form rules ("(?c)GmbH|AG") for
+ * the operator's own form, not in the privacy or cookie texts that name processors and newsletters.
+ */
+export function triggerHay(rule, ctx) {
+  if (rule.trigger.includes(P.subscription) && typeof ctx.offerText === 'string') return ctx.offerText;
+  if (rule.trigger.startsWith('(?c)') && typeof ctx.operatorText === 'string') return ctx.operatorText;
+  return ctx.triggerText;
+}
+
+function scopeGate(setCode, ctx, r) {
+  if (r.status !== 'fail' || !(setCode === 'EU' || setCode.startsWith('type:'))) return r;
+  const top = outsideEu(ctx.jurisdictions);
+  if (!top) return r;
+  const where = top.confidence === 'low' ? `outside the EU (weak signals: ${top.name})` : `in ${top.name}`;
+  return { status: 'partial', evidence: `${r.evidence} The operator looks established ${where}: EU law applies only if it targets people in the EU (GDPR art. 3(2); for consumer law, an offer directed at EU consumers).` };
+}
+
 function setName(code, fallback) {
   if (code.startsWith('type:')) return fallback;
   if (code === 'EU') return 'European Union (extended checklist)';
@@ -292,12 +349,12 @@ export function evaluateLaw(result, opts = {}) {
       if (COVERED_BY_CORE[rule.id] && coreById[COVERED_BY_CORE[rule.id]]) continue;
       if (rule.check.type === 'signal' && core[rule.check.check]) {
         // A national basis is added to the core check only where the rule applies (e.g. Québec-only law).
-        const triggered = !rule.trigger || rx(rule.trigger).test(ctx.triggerText);
+        const triggered = !rule.trigger || rx(rule.trigger).test(triggerHay(rule, ctx));
         if (set.code !== 'EU' && triggered && !entityGate(rule, ctx)) fold(core[rule.check.check].id, label, KIND_LABEL[rule.kind] ? `${rule.basis} (${KIND_LABEL[rule.kind].toLowerCase()})` : rule.basis);
         continue;
       }
-      const raw = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(ctx.triggerText) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
-      const r = raw.status === 'na' ? raw : kindGate(rule, dateGate(rule, ctx, altLangGate(rule, ctx, langGate(rule, ctx, raw, set.code), set.code)), set.code);
+      const raw = entityGate(rule, ctx) || (rule.trigger && !rx(rule.trigger).test(triggerHay(rule, ctx)) ? { status: 'na', evidence: 'Not applicable: no trigger found on the site.' } : withdrawalOverride(rule, ctx, evaluateRule(rule, ctx)));
+      const r = raw.status === 'na' ? raw : scopeGate(set.code, ctx, kindGate(rule, dateGate(rule, ctx, altLangGate(rule, ctx, langGate(rule, ctx, raw, set.code), set.code)), set.code));
       const basis = KIND_LABEL[rule.kind] ? `${KIND_LABEL[rule.kind]}: ${rule.basis}` : rule.basis;
       const row = { id: rule.id, set: set.code, title: rule.title, weight: rule.kind === 'practice' ? 0 : rule.weight, status: r.status, evidence: r.evidence, basis, fix: rule.fix, verify: rule.verify, note: rule.note, kind: rule.kind };
       if (rule.source?.length) row.source = rule.source;
