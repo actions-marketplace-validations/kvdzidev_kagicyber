@@ -240,6 +240,9 @@ export function parseHtml(html, baseUrl) {
   // Links, buttons and forms come from the markup a browser renders: an "<a href>" inside a script, a JSON blob or a
   // <template> is a string, not a link (thomann.de's inline JSON gave a fake "Impressum" link to the homepage).
   const markup = withoutBlocks(html, ['script', 'style', 'template']);
+  // Controls inside <footer> stay on every page (a "Cookie settings" button there is not the banner's own button).
+  const footers = [...blocks(markup, 'footer', 2_000_000)];
+  const inFooter = (i) => footers.some((f) => i >= f.start && i < f.end);
   for (const m of elements(markup, ['a'], 20000)) {
     const a = parseAttrs(m.attrs);
     const href = abs(a.href);
@@ -248,7 +251,7 @@ export function parseHtml(html, baseUrl) {
       if (/^mailto:/i.test(raw)) out.links.push({ href: raw, text: htmlToText(m.inner), mailto: true });
       // `<a href="#" onclick=...>Cookie settings</a>` is a control, not a link: keep it with the buttons.
       else if (!/^tel:/i.test(raw) && out.buttons.length < 300)
-        out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200), tag: 'a' });
+        out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200), tag: 'a', ...(inFooter(m.start) ? { inFooter: true } : {}) });
       continue;
     }
     const text = htmlToText(m.inner) || a['aria-label'] || a.title || '';
@@ -259,7 +262,7 @@ export function parseHtml(html, baseUrl) {
   for (const m of elements(markup, ['button'], 20000)) {
     if (out.buttons.length >= 300) break;
     const a = parseAttrs(m.attrs);
-    out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200) });
+    out.buttons.push({ text: htmlToText(m.inner).slice(0, 80), label: (a['aria-label'] || a.title || '').slice(0, 80), id: (a.id || '').slice(0, 60), cls: (a.class || '').slice(0, 200), ...(inFooter(m.start) ? { inFooter: true } : {}) });
   }
 
   for (const m of elements(markup, ['form'], 200000)) {
@@ -288,8 +291,12 @@ export function parseHtml(html, baseUrl) {
     if (/\.(webp|avif|svg)(\?|$)/i.test(a.src || '') || /webp|avif/i.test(a.srcset || '')) out.images.modern++;
     if ((a.loading || '').toLowerCase() === 'lazy') out.images.lazy++;
   }
+  // A heading animated letter by letter ("<span>B</span><span>u</span>...") reads as one word: inline tags join their
+  // text without a space. A heading inside <noscript> is only what visitors without JavaScript see.
+  const noscripts = [...blocks(markup, 'noscript', 2_000_000)];
   for (const m of elements(markup, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], 5000)) {
-    out.headings.push({ level: Number(m.name[1]), text: htmlToText(m.inner).slice(0, 120) });
+    const text = htmlToText(m.inner.replace(/<\/?(span|b|i|em|strong|a|small|mark|sup|sub|abbr|code|u|s|font)\b[^>]{0,500}>/gi, '')).slice(0, 120);
+    out.headings.push({ level: Number(m.name[1]), text, ...(noscripts.some((n) => m.start >= n.start && m.start < n.end) ? { noscript: true } : {}) });
   }
   const headEl = first(blocks(html, 'head', 500000));
   const head = headEl ? html.slice(headEl.start, headEl.end) : '';
@@ -298,7 +305,8 @@ export function parseHtml(html, baseUrl) {
     // Only classic scripts block rendering; consent-gated (type="text/plain") and JSON or module scripts do not.
     const type = (a.type || '').toLowerCase();
     const classic = !type || /^(text|application)\/(javascript|ecmascript)$/.test(type);
-    if (a.src && classic && !('async' in a) && !('defer' in a)) out.headBlockingScripts++;
+    // A nomodule script (Next.js polyfills) is skipped by every browser that supports modules.
+    if (a.src && classic && !('async' in a) && !('defer' in a) && !('nomodule' in a)) out.headBlockingScripts++;
   }
 
   const labelFor = new Set([...tags(html, ['label'])].map((m) => parseAttrs(m.attrs).for).filter(Boolean));

@@ -213,6 +213,61 @@ export function decodeCfEmails(html) {
     });
 }
 
+/**
+ * UTF-8 text that was decoded once as Windows-1250 or Windows-1252 and saved again ("ś" stored as "Ĺ›", "é" as "Ã©").
+ * The bytes really are wrong, so visitors see the garbled text too; the checks still read what the author wrote.
+ */
+export const MOJIBAKE = /Ä[…\u0085\u0099\u0087\u008d]|Å[›¼‚ºž›„]|Ã[©¡³¼¶¤±§ª]|â€[™œ“”\u009d\u0093\u0094]|Ĺ[›‚ş„Ľš]|Ä‡|Ä™|Ăł/g;
+export const countMojibake = (text) => (String(text || '').match(MOJIBAKE) || []).length;
+let codePages = null;
+function loadCodePages() {
+  if (codePages) return codePages;
+  codePages = [];
+  for (const enc of ['windows-1250', 'windows-1252']) {
+    try {
+      const d = new TextDecoder(enc);
+      const map = new Map();
+      for (let b = 0x80; b < 256; b++) {
+        const ch = d.decode(Uint8Array.of(b));
+        if (!map.has(ch)) map.set(ch, b);
+      }
+      codePages.push(map);
+    } catch {
+      // A Node.js build without full ICU has no legacy decoders: the text is left as it is.
+    }
+  }
+  return codePages;
+}
+export function repairMojibake(text) {
+  const s = String(text || '');
+  const before = countMojibake(s);
+  if (before < 3) return s;
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  let best = s;
+  let bestCount = before;
+  for (const map of loadCodePages()) {
+    const out = s.replace(/[\u0080-￿]+/g, (run) => {
+      const bytes = [];
+      for (const ch of run) {
+        const b = map.get(ch);
+        if (b === undefined) return run;
+        bytes.push(b);
+      }
+      try {
+        return utf8.decode(Uint8Array.from(bytes));
+      } catch {
+        return run;
+      }
+    });
+    const n = countMojibake(out);
+    if (n < bestCount) {
+      best = out;
+      bestCount = n;
+    }
+  }
+  return best;
+}
+
 export function htmlToText(html) {
   let s = decodeCfEmails(html);
   for (const tag of ['script', 'style', 'noscript', '!--']) s = stripBlocks(s, tag);
@@ -257,6 +312,12 @@ export const blockedStatus = (s) => s === 0 || s === 401 || s === 403 || s === 4
  * GDPR art. 13 items in more languages (Dutch, Nordic, Baltic, Czech, Slovak, Romanian, Greek, Hungarian), shared by
  * C-04, the EU-A2 rows and privacyQuality. Each value is a regex alternation, matched case-insensitively.
  */
+/** English phrasings of the complaint right and the recipients that do not use the legal terms. */
+export const PLAIN_EN = {
+  complaint: "complain\\b|data protection authority|lodge a complaint",
+  recipients: "who processes|process(es|ing)? (your |personal )?data (for|on behalf of) us|service providers?\\b|sub-?processors?",
+};
+
 export const PRIVACY_WORDS = {
   controller: 'verantwoordelijk(e)? (voor|is)|is verantwoordelijk|personuppgiftsansvarig|dataansvarlig|behandlingsansvarlig|rekisterinpitäjä|vastutav töötleja|správce (osobních )?údajů|prevádzkovateľ|operatorul|υπεύθυνος επεξεργασίας|adatkezelő',
   purposes: 'aux fins|à des fins|pourquoi collectons|why (do )?we (collect|process)|how we use (your|the)|wofür wir|para qué (usamos|utilizamos|tratamos)|per quali finalità|waarvoor (we|wij) |formål|ändamål|tarkoitu|účel|eesmärk|scopul|σκοπ|célj',
@@ -273,6 +334,6 @@ const PRIVACY_ITEMS = [
   new RegExp(`retention|retain|how long|przechowyw|speicherdauer|aufbewahr|conservation|conservación|conservazione|bewaartermijn|bewaren|${PRIVACY_WORDS.retention}`, 'iu'),
   new RegExp(`your rights|right (of|to) access|prawo do|ihre rechte|vos droits|sus derechos|i tuoi diritti|uw rechten|seus direitos|${PRIVACY_WORDS.rights}`, 'iu'),
   new RegExp(`supervisory authority|complain|skarg|beschwerde|réclamation|reclamación|reclamo|UODO|CNIL|ICO\\b|${PRIVACY_WORDS.complaint}`, 'iu'),
-  new RegExp(`recipient|odbiorc|empfänger|destinataire|destinatari|ontvanger|processors?\\b|${PRIVACY_WORDS.recipients}`, 'iu'),
+  new RegExp(`recipient|odbiorc|empfänger|destinataire|destinatari|ontvanger|processors?\\b|${PLAIN_EN.recipients}|${PRIVACY_WORDS.recipients}`, 'iu'),
 ];
 export const privacyQuality = (text) => PRIVACY_ITEMS.filter((re) => re.test(text || '')).length;

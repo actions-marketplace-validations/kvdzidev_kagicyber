@@ -177,18 +177,21 @@ export function scanText(text, source = 'input') {
         severity = name === 'Generic secret assignment' ? 'medium' : 'low';
         note = 'Heuristic match: confirm it is a real credential before acting.';
       }
+      let fix;
       if (name === 'Google API key') {
         const ctx = text.slice(Math.max(0, m.index - 200), m.index + 200);
         if (/authDomain|firebase/i.test(ctx)) [severity, note] = ['info', 'Firebase web API key: public by design. Check Firebase security rules and API restrictions.'];
         else if (/maps\.googleapis|google\.maps|maps\/api|places|geocod|staticmap|embed\/v1/i.test(ctx)) [severity, note] = ['low', 'Google Maps browser key: it has to be in the page. Restrict it by HTTP referrer and to the Maps APIs it uses in Google Cloud Console, so others cannot spend your quota.'];
         else note = 'Restrict this key by HTTP referrer and API in Google Cloud Console.';
+        // A browser key cannot move server-side: the advice is to restrict it, and rotate it only if it was unrestricted.
+        fix = 'In Google Cloud Console, restrict the key to your site (HTTP referrers) and to the APIs the page uses; if it was ever unrestricted, create a new restricted key and delete this one.';
       }
       if (name !== 'Generic secret assignment' && name !== 'JWT') specific.push(v);
       if (name === 'Stripe test secret key') note = 'Test-mode key; still rotate it and keep it server-side.';
       const key = `${type}|${v}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ type, severity, value: maskSecret(v), line: lineOf(m.index), source, ...(note ? { note } : {}) });
+      out.push({ type, severity, value: maskSecret(v), line: lineOf(m.index), source, ...(note ? { note } : {}), ...(fix ? { fix } : {}) });
     }
   }
   return out;

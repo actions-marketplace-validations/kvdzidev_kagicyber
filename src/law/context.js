@@ -44,7 +44,13 @@ export function buildContext(result) {
   const pdfKinds = new Set(allPages.filter((p) => p.pdf || p.fullPdf).map((p) => p.kind));
   // A legal notice with text but none of what a legal notice holds (no e-mail, postcode or register number): only the
   // menu is in the HTML and the notice itself is loaded by script.
-  const unreadKinds = new Set(pages.filter((p) => p.kind === 'imprint' && !p.sameAs && !p.pdf && (p.text || '').length >= 300 && !IMPRINT_CONTENT.test(p.text)).map((p) => p.kind));
+  // So is a legal page of a site rendered by JavaScript whose HTML is the empty app shell (found by its usual path or
+  // in the sitemap, not rendered in a browser).
+  const unreadKinds = new Set(
+    pages
+      .filter((p) => !p.sameAs && !p.pdf && !rendered[p.url] && ((p.kind === 'imprint' && (p.text || '').length >= 300 && !IMPRINT_CONTENT.test(p.text)) || (['imprint', 'privacy', 'terms'].includes(p.kind) && ev.html?.clientRendered && (p.text || '').length < 300)))
+      .map((p) => p.kind)
+  );
   // A legal page the server refused to serve to the audit (rate limit, bot protection, server error): its content is
   // unknown, not missing. A 404 is a broken link and stays a finding.
   const blockedKinds = new Map(allPages.filter((p) => blockedStatus(p.status) && !rendered[p.url] && !pages.some((q) => q.kind === p.kind)).map((p) => [p.kind, p.status]));

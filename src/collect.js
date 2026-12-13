@@ -1,7 +1,7 @@
 import { parseHtml } from './html.js';
 import { tlsInfo, acceptsLegacyTls, mailDns } from './net.js';
 import { LEGAL_KEYWORDS, COMMON_LEGAL_PATHS, SHOPIFY_LEGAL_PATHS } from './knowledge.js';
-import { apexOf, sameSite, sameBrand, isLocalHost, safeUrl, htmlToText, uniq, privacyQuality } from './util.js';
+import { apexOf, sameSite, sameBrand, isLocalHost, safeUrl, htmlToText, uniq, privacyQuality, countMojibake, repairMojibake, MOJIBAKE } from './util.js';
 export { privacyQuality };
 import { assertPublicHost } from './netguard.js';
 import { explainNetworkError } from './http.js';
@@ -77,6 +77,39 @@ export function rankLinks(kind, links) {
     return s;
   };
   return links.map((l, i) => ({ l, i, s: score(l) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.l);
+}
+
+/**
+ * Legal-page candidates per kind from a list of links (the homepage HTML, or the page a browser rendered), on this
+ * site or another domain of the same brand (doctolib.legal), best first.
+ */
+export function legalCandidates(links, siteHost, homeHref) {
+  const byKind = {};
+  for (const link of links) {
+    if (link.mailto) continue;
+    const lu = safeUrl(link.href);
+    if (!lu || !/^https?:$/.test(lu.protocol) || !(sameBrand(lu.hostname, siteHost) || POLICY_HOSTS.test(lu.hostname))) continue;
+    // "#" or "/#cookies": a button styled as a link that opens a dialog on this page, not a page to fetch. The
+    // homepage itself is never the legal page either.
+    if (lu.href.split('#')[0] === String(homeHref).split('#')[0] || (sameSite(lu.hostname, siteHost) && lu.pathname === '/' && !lu.search)) continue;
+    for (const kind of classifyLink(link)) {
+      byKind[kind] ??= [];
+      if (!byKind[kind].some((l) => l.href === link.href)) byKind[kind].push(link);
+    }
+  }
+  for (const [kind, list] of Object.entries(byKind)) byKind[kind] = rankLinks(kind, list);
+  return byKind;
+}
+
+/** Sitemap URLs whose path is a legal page ("/polityka-prywatnosci", "/regulamin"), by kind. */
+export function sitemapLegal(locs, siteHost) {
+  const out = {};
+  for (const loc of locs || []) {
+    const u = safeUrl(loc);
+    if (!u || !sameSite(u.hostname, siteHost) || u.pathname === '/' || !LEGAL_SLUG.test(u.pathname)) continue;
+    for (const kind of classifyLink({ href: u.href, text: '' })) if (!out[kind]) out[kind] = u.href;
+  }
+  return out;
 }
 
 function decodeURIComponentSafe(s) {
@@ -157,21 +190,7 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
   ev.rawHtml = html;
   const origin = finalUrl.origin;
 
-  // Legal-page candidates from homepage links, on this site or another domain of the same brand (doctolib.legal).
-  const byKind = {};
-  for (const link of parsed.links) {
-    if (link.mailto) continue;
-    const lu = safeUrl(link.href);
-    if (!lu || !/^https?:$/.test(lu.protocol) || !(sameBrand(lu.hostname, siteHost) || POLICY_HOSTS.test(lu.hostname))) continue;
-    // "#" or "/#cookies": a button styled as a link that opens a dialog on this page, not a page to fetch. The
-    // homepage itself is never the legal page either.
-    if (lu.href.split('#')[0] === finalUrl.href.split('#')[0] || (sameSite(lu.hostname, siteHost) && lu.pathname === '/' && !lu.search)) continue;
-    for (const kind of classifyLink(link)) {
-      byKind[kind] ??= [];
-      if (!byKind[kind].some((l) => l.href === link.href)) byKind[kind].push(link);
-    }
-  }
-  for (const [kind, list] of Object.entries(byKind)) byKind[kind] = rankLinks(kind, list);
+  const byKind = legalCandidates(parsed.links, siteHost, finalUrl.href);
   ev.linksByKind = Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v.slice(0, 5)]));
 
   onStep('Collecting pages, scripts, TLS and DNS in parallel');
@@ -191,8 +210,7 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
     );
   }
 
-  tasks.push(
-    (async () => {
+  const sitemapDone = (async () => {
       const robots = await fetcher.get(`${origin}/robots.txt`, { maxBytes: 200_000 });
       const ok = robots.status === 200 && !/<html/i.test(robots.body.slice(0, 500));
       ev.robots = { status: robots.status, body: ok ? robots.body.slice(0, 50_000) : null };
@@ -209,9 +227,11 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
         urls: isXml ? (sm.body.match(/<loc>/gi) || []).length : 0,
         lastmod: isXml ? /<lastmod>/i.test(sm.body) : false,
         index: isXml && /<sitemapindex\b/i.test(sm.body),
+        // Page URLs (not nested sitemaps), used to find legal pages a JavaScript footer links.
+        locs: isXml && !/<sitemapindex\b/i.test(sm.body) ? [...sm.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].slice(0, 2000).map((m) => m[1].replace(/&amp;/g, '&')) : [],
       };
-    })()
-  );
+    })();
+  tasks.push(sitemapDone);
 
   tasks.push(
     fetcher.get(`${origin}/.well-known/security.txt`, { maxBytes: 20_000 }).then((sec) => {
@@ -276,6 +296,17 @@ export async function collect(target, fetcher, { onStep = () => {} } = {}) {
     const paths = shopify && SHOPIFY_LEGAL_PATHS[kind] ? [SHOPIFY_LEGAL_PATHS[kind], ...COMMON_LEGAL_PATHS[kind]] : COMMON_LEGAL_PATHS[kind];
     tasks.push(
       (async () => {
+        // A legal page the sitemap lists is the site's own page even when its HTML is the same JavaScript shell as
+        // the homepage: it is kept (not linked in the HTML, so "guessed") and read in the browser with --browser.
+        await sitemapDone;
+        const fromSitemap = sitemapLegal(ev.sitemap?.locs, siteHost)[kind];
+        if (fromSitemap) {
+          const p = await fetcher.get(fromSitemap, { maxBytes: 2_000_000 });
+          if (p.status === 200) {
+            ev.pages.push({ ...pageRecord(kind, { href: fromSitemap, text: '' }, p), guessed: true, fromSitemap: true });
+            return;
+          }
+        }
         for (const path of paths) {
           const p = await fetcher.get(`${origin}${path}`, { maxBytes: 2_000_000 });
           // Not the homepage served again for an unknown path (a soft 404). The first bytes are not enough to tell:
@@ -463,11 +494,19 @@ async function followPrivacyHub(hub, body, fetcher, siteHost) {
   return best;
 }
 
-function pageRecord(kind, link, p) {
+export function pageRecord(kind, link, p) {
   const contentType = p.headers?.['content-type'] || null;
   // A PDF is not parsed (no dependency for it): its text is unknown, which the checks treat as MANUAL, not missing.
   const pdf = /application\/pdf/i.test(contentType || '') || /\.pdf($|\?)/i.test(p.finalUrl || link.href || '') || /^\s*%PDF-/.test((p.body || '').slice(0, 20));
-  const text = pdf ? '' : htmlToText(p.body || '');
+  // A web page sent as a file (application/octet-stream, Content-Disposition: attachment): browsers download it
+  // instead of showing it. The checks still read its text, and C-03/C-11 report the download.
+  const disposition = p.headers?.['content-disposition'] || '';
+  const download = !pdf && p.status === 200 && (/attachment/i.test(disposition) || (!!contentType && !/html|xml|text\//i.test(contentType))) ? contentType || 'attachment' : null;
+  const raw = pdf ? '' : htmlToText(p.body || '');
+  // Text saved with a broken encoding is repaired for the checks; how much was broken is kept for C-03. The repair
+  // runs on the HTML: "Ł" garbled is "Ĺ" plus a control character that text extraction would drop.
+  const garbled = countMojibake(raw);
+  const text = garbled >= 3 ? htmlToText(repairMojibake(p.body || '')) : raw;
   return {
     kind,
     url: link.href,
@@ -477,12 +516,70 @@ function pageRecord(kind, link, p) {
     finalUrl: p.finalUrl,
     contentType,
     pdf,
+    ...(download ? { download } : {}),
+    ...(garbled >= 3 ? { garbled, garbledSample: raw.match(MOJIBAKE)?.[0] || '' } : {}),
     textLength: text.length,
     // Long policies put the complaint right, the operator's details and the register numbers at the end.
     text: text.slice(0, LEGAL_TEXT_CAP),
     rawSample: (p.body || '').slice(0, 4000),
     lang: (p.body || '').match(/<html\b[^>]*\blang=["']?([\w-]+)/i)?.[1] || null,
   };
+}
+
+const RENDER_KINDS = ['privacy', 'terms', 'imprint', 'cookies', 'contact'];
+const sameUrl = (a, b) => String(a || '').split('#')[0].replace(/\/$/, '') === String(b || '').split('#')[0].replace(/\/$/, '');
+
+/**
+ * Legal pages to read in the browser, picked from the links of the rendered homepage: a kind with no page yet, a page
+ * found only by guessing or in the sitemap, or a page whose HTML had almost no text.
+ */
+export function renderedLegal(ev, links) {
+  const siteHost = safeUrl(ev.home.finalUrl)?.hostname || ev.host;
+  const byKind = legalCandidates(links, siteHost, ev.home.finalUrl);
+  const out = {};
+  for (const kind of RENDER_KINDS) {
+    const best = byKind[kind]?.[0];
+    if (!best) continue;
+    const have = ev.pages.find((p) => p.kind === kind && !p.sameAs);
+    if (have && !have.guessed && (have.textLength || 0) >= 600) continue;
+    out[kind] = best;
+  }
+  return out;
+}
+
+/**
+ * Fold the browser run into the evidence: links and buttons of the rendered homepage join the HTML ones, legal pages
+ * linked only there become linked pages, and rendered text with a broken encoding is repaired like fetched text.
+ */
+export async function mergeRendered(ev, picked, fetcher) {
+  const b = ev.browser;
+  const home = b.home || { links: [], buttons: [] };
+  const known = new Set(ev.html.links.map((l) => l.href));
+  for (const l of home.links) {
+    if (known.has(l.href)) continue;
+    known.add(l.href);
+    ev.html.links.push({ href: l.href, text: l.text, rendered: true, ...(l.inFooter ? { inFooter: true } : {}) });
+  }
+  ev.html.buttons = [...(ev.html.buttons || []), ...home.buttons.filter((x) => x.text || x.label || x.id).map((x) => ({ ...x, rendered: true }))].slice(0, 600);
+  ev.renderedPages = (b.renderedPages || []).filter((p) => p.text).map((p) => {
+    const g = countMojibake(p.text);
+    return g >= 3 ? { ...p, text: repairMojibake(p.text), garbled: g, garbledSample: p.text.match(MOJIBAKE)?.[0] || '' } : p;
+  });
+  for (const [kind, link] of Object.entries(picked)) {
+    let page = ev.pages.find((p) => p.kind === kind && !p.sameAs);
+    if (page && sameUrl(page.url, link.href)) {
+      if (page.guessed) Object.assign(page, { guessed: false, fromSitemap: undefined, linkText: link.text, linkedIn: 'rendered page' });
+    } else if (!page || page.guessed) {
+      page = { ...pageRecord(kind, link, await fetcher.get(link.href, { maxBytes: 2_000_000 })), linkedIn: 'rendered page' };
+      ev.pages = [...ev.pages.filter((p) => p.kind !== kind), page];
+    } else continue;
+    const r = (b.renderedPages || []).find((x) => sameUrl(x.url, link.href));
+    if (r?.error === 'download' && !page.download) page.download = 'a file download in the browser';
+  }
+  for (const p of ev.pages) {
+    const r = ev.renderedPages.find((x) => sameUrl(x.url, p.url));
+    if (r?.garbled && !p.garbled) Object.assign(p, { garbled: r.garbled, garbledSample: r.garbledSample });
+  }
 }
 
 export function isSoft404(page, notFound) {

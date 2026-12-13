@@ -1,5 +1,5 @@
 import { Fetcher } from './http.js';
-import { collect, normalizeTarget, classifyLink } from './collect.js';
+import { collect, normalizeTarget, classifyLink, renderedLegal, mergeRendered } from './collect.js';
 import { browserConsentTest } from './browser.js';
 import { runSecurityChecks, assignIds } from './checks/security.js';
 import { runComplianceChecks, detectSiteTypes, bundleStrings } from './checks/compliance.js';
@@ -45,8 +45,17 @@ export async function audit(target, opts = {}) {
   if (opts.browser) {
     onStep('Running the real-browser test');
     const renderUrls = ev.html.clientRendered ? ev.pages.filter((p) => !p.sameAs && (p.textLength || 0) < 600).map((p) => p.url) : [];
-    ev.browser = await browserConsentTest(ev.home.finalUrl, { timeoutMs: opts.timeoutMs ?? 30000, renderUrls });
-    if (ev.browser.ran) ev.renderedPages = ev.browser.renderedPages;
+    // Legal pages linked only in the footer that JavaScript renders: picked from the rendered links, read in the browser.
+    let picked = {};
+    const pickRender = (links) => {
+      picked = renderedLegal(ev, links);
+      return Object.values(picked).map((l) => l.href);
+    };
+    ev.browser = await browserConsentTest(ev.home.finalUrl, { timeoutMs: opts.timeoutMs ?? 30000, renderUrls, pickRender });
+    if (ev.browser.ran) {
+      await mergeRendered(ev, picked, fetcher);
+      if (canvasOnly(ev.browser)) ev.limitations.push(`The page draws its content on a <canvas> (${Math.round(ev.browser.home.canvasShare * 100)}% of the screen, ${ev.browser.renderedWords} words of text after rendering). Text drawn there is pixels: this audit, search and AI crawlers and screen readers cannot read it. Legal texts, links and forms shown only in the canvas were not checked; publish the legal pages as HTML pages and link them in the page.`);
+    }
   }
 
   const extra = [];
@@ -115,7 +124,7 @@ export async function audit(target, opts = {}) {
     penaltyJurisdiction: pj,
     scores: {},
     compliance: { checks, sets: [] },
-    security: { findings: sortBySeverity(findings), tiles: {} },
+    security: { findings: sortBySeverity(findings), tiles: {}, scope: securityScope(opts) },
     seo: { checks: seo },
     inventory: {
       trackers: inventory.trackers,
@@ -130,7 +139,7 @@ export async function audit(target, opts = {}) {
       privacyFriendlyAnalytics: inventory.privacyFriendly,
       thirdPartyScripts: ev.thirdPartyScripts.slice(0, 40),
     },
-    browser: ev.browser ? { ...ev.browser, renderedPages: (ev.browser.renderedPages || []).map((p) => ({ url: p.url, chars: p.text.length })) } : null,
+    browser: ev.browser ? { ...ev.browser, renderedPages: (ev.browser.renderedPages || []).map((p) => ({ url: p.url, chars: p.text.length, ...(p.error ? { error: p.error } : {}) })), home: ev.browser.home ? { h1: ev.browser.home.h1, canvasShare: ev.browser.home.canvasShare, links: ev.browser.home.links.length, buttons: ev.browser.home.buttons.length } : undefined } : null,
     examined: examined(ev),
     notRun: notRun(ev, opts),
     fixFirst: [],
@@ -189,6 +198,17 @@ async function targetIsPublic(hostname, lookup) {
   } catch (e) {
     return e?.code !== 'EBLOCKED';
   }
+}
+
+/** A page drawn on a <canvas> (Flutter web, game engines): most of the screen is canvas and almost no text is in the DOM. */
+export const canvasOnly = (b) => !!b?.ran && (b.home?.canvasShare || 0) >= 0.5 && (b.renderedWords ?? 0) < 80;
+
+/**
+ * What the security score covers. It is 100 minus the findings of a passive outside view, so a high score means
+ * "nothing found in what is visible from outside", not "the application is secure": the report says so every time.
+ */
+export function securityScope(opts = {}) {
+  return `Passive outside view only: TLS, HTTP headers, DNS and e-mail records, cookies and the public JavaScript${opts.repo ? ', plus the repository scan' : ''}. Not tested: login and sessions, access control, APIs, business logic and anything behind authentication. A high score means nothing was found in this view, not that the application is secure.`;
 }
 
 function examined(ev) {
@@ -291,7 +311,7 @@ function slimEvidence(ev) {
       // puts "Impressum", "Vertrag widerrufen" or "Barrierefreiheit" after hundreds of product links).
       links: slimLinks(ev.html.links),
       // Named buttons only (aria-label, title or id, or a consent-related class): the law checks look for consent controls.
-      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls) || (b.tag === 'a' && /cookie|consent|zgod|privacy|prywatno|datenschutz|einwilligung|ciasteczk|choices/i.test(b.text || ''))).slice(0, 100),
+      buttons: (ev.html.buttons || []).filter((b) => b.label || b.id || /re-?open|revisit|cookie|consent/i.test(b.cls) || /cookie|consent|zgod|privacy|prywatno|datenschutz|einwilligung|ciasteczk|choices/i.test(b.text || '')).slice(0, 100),
       scripts: ev.html.scripts.map((s) => ({ src: s.src, gated: s.gated, integrity: !!s.integrity })),
       iframes: ev.html.iframes,
       forms: ev.html.forms.map(({ innerHtml: _html, ...f }) => f),
@@ -306,7 +326,7 @@ function slimEvidence(ev) {
     renderedPages: ev.renderedPages || [],
     linksByKind: ev.linksByKind,
     robots: ev.robots,
-    sitemap: ev.sitemap,
+    sitemap: ev.sitemap ? { ...ev.sitemap, locs: undefined } : ev.sitemap,
     llms: ev.llms,
     securityTxt: ev.securityTxt,
     notFound: { path: ev.notFound?.path, status: ev.notFound?.status, sample: ev.notFound?.sample },
@@ -319,7 +339,7 @@ function slimEvidence(ev) {
     dns: ev.dns,
     dnsDeep: ev.dnsDeep || null,
     subdomains: ev.subdomains || null,
-    browser: ev.browser ? { ...ev.browser, renderedPages: undefined } : null,
+    browser: ev.browser ? { ...ev.browser, renderedPages: undefined, home: ev.browser.home ? { h1: ev.browser.home.h1, canvasShare: ev.browser.home.canvasShare } : undefined } : null,
   };
 }
 

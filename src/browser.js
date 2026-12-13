@@ -49,7 +49,7 @@ async function loadPlaywright() {
  * and record which tracker requests and cookies appear before the visitor decides.
  * Requires the optional peer dependency `playwright` (or `playwright-core` + a local Chrome).
  */
-export async function browserConsentTest(url, { timeoutMs = 30000, waitMs = 3000, renderUrls = [] } = {}) {
+export async function browserConsentTest(url, { timeoutMs = 30000, waitMs = 3000, renderUrls = [], pickRender = null } = {}) {
   const pw = await loadPlaywright();
   if (!pw?.chromium) {
     return { ran: false, reason: 'Playwright is not installed. Install it with `npm i -g playwright && npx playwright install chromium`, then re-run with --browser.' };
@@ -80,15 +80,35 @@ export async function browserConsentTest(url, { timeoutMs = 30000, waitMs = 3000
     const banner = await detectBanner(page);
     const vitals = await page.evaluate(() => ({ lcp: window.__kcVitals?.lcp ?? null, cls: window.__kcVitals ? Math.round(window.__kcVitals.cls * 1000) / 1000 : null })).catch(() => null);
     const renderedWords = await page.evaluate(() => (document.body?.innerText || '').split(/\s+/).filter((w) => /\p{L}/u.test(w)).length).catch(() => null);
+    // What the visitor's page holds after JavaScript ran: links and buttons (a footer rendered by React is not in the
+    // HTML), the H1s, and how much of the screen is a <canvas> (text drawn there is pixels, not text).
+    const dom = await page.evaluate(() => {
+      const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+      const inFooter = (el) => !!el.closest('footer, [role=contentinfo]');
+      const links = [...document.querySelectorAll('a[href]')].filter((a) => /^https?:/.test(a.href)).slice(0, 600).map((a) => ({ href: a.href, text: clean(a.innerText || a.getAttribute('aria-label') || a.title).slice(0, 150), inFooter: inFooter(a) }));
+      const buttons = [...document.querySelectorAll('button, [role=button], a[href="#"], a:not([href])')].slice(0, 300).map((b) => ({ text: clean(b.innerText).slice(0, 80), label: clean(b.getAttribute('aria-label') || b.title).slice(0, 80), id: (b.id || '').slice(0, 60), cls: String(b.className?.baseVal ?? b.className ?? '').slice(0, 200), tag: b.tagName.toLowerCase() === 'a' ? 'a' : undefined, inFooter: inFooter(b) }));
+      const h1 = [...document.querySelectorAll('h1')].map((h) => clean(h.innerText).slice(0, 120)).filter(Boolean);
+      let canvas = 0;
+      for (const c of document.querySelectorAll('canvas')) {
+        const r = c.getBoundingClientRect();
+        canvas += Math.max(0, Math.min(r.right, window.innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
+      }
+      return { links, buttons, h1, canvasShare: Math.round((100 * canvas) / Math.max(1, window.innerWidth * window.innerHeight)) / 100 };
+    }).catch(() => ({ links: [], buttons: [], h1: [], canvasShare: 0 }));
+    const picked = typeof pickRender === 'function' ? pickRender(dom.links) || [] : [];
     const renderedPages = [];
-    for (const u of renderUrls.slice(0, 4)) {
+    for (const u of uniq([...renderUrls, ...picked]).slice(0, 6)) {
+      const p2 = await context.newPage();
       try {
-        const p2 = await context.newPage();
-        await p2.goto(u, { waitUntil: 'load', timeout: timeoutMs });
+        const res = await p2.goto(u, { waitUntil: 'load', timeout: timeoutMs });
         await p2.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
-        renderedPages.push({ url: u, text: (await p2.evaluate(() => document.body?.innerText || '')).replace(/\s+/g, ' ').slice(0, 60000) });
-        await p2.close();
-      } catch {}
+        renderedPages.push({ url: u, status: res?.status() ?? null, contentType: res?.headers()['content-type'] || null, text: (await p2.evaluate(() => document.body?.innerText || '')).replace(/\s+/g, ' ').slice(0, 60000) });
+      } catch (err) {
+        // "Download is starting": the server sends the page as a file, which the visitor cannot read in the browser.
+        renderedPages.push({ url: u, text: '', error: /download/i.test(err.message) ? 'download' : err.message.split('\n')[0].slice(0, 120) });
+      } finally {
+        await p2.close().catch(() => {});
+      }
     }
     const host = safeUrl(url).hostname;
     const trackerRequests = [];
@@ -110,6 +130,7 @@ export async function browserConsentTest(url, { timeoutMs = 30000, waitMs = 3000
       vitals,
       renderedWords,
       renderedPages,
+      home: dom,
     };
   } catch (err) {
     return { ran: false, reason: `Browser test failed: ${err.message.split('\n')[0]}` };

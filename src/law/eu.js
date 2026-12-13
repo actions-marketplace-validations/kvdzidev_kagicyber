@@ -1,5 +1,5 @@
 import { R, link, text, count, signal, lang, absent, inventory, browserReject, manual, legalForm, P } from './dsl.js';
-import { PRIVACY_WORDS } from '../util.js';
+import { PRIVACY_WORDS, PLAIN_EN } from '../util.js';
 
 /** Date the rules below were last checked against the primary sources listed in `source`. */
 const CHECKED = '2026-12-07';
@@ -128,7 +128,7 @@ export const EU = [
   R('EU-A2b', 'Privacy notice: recipients and international transfers', 2, 'GDPR art. 13(1)(e); art. 13(1)(f) where applicable',
     // Not expressible yet: the transfers group should be required only when the inventory found non-EEA providers.
     count({ where: 'privacy', min: 2, groups: [
-      ['recipients', `recipient|odbiorc|empfänger|destinataire|destinatario|ontvanger|destinatários|processor|podmiot(y|om) przetwarzaj|${PRIVACY_WORDS.recipients}`],
+      ['recipients', `recipient|odbiorc|empfänger|destinataire|destinatario|ontvanger|destinatários|processor|podmiot(y|om) przetwarzaj|${PLAIN_EN.recipients}|${PRIVACY_WORDS.recipients}`],
       ['transfers / safeguards', 'third countr|outside the (EEA|EU|European)|państw(a|ach) trzecich|poza (EOG|Europejski|UE)|drittl(a|ä)nd|drittstaat|angemessenheitsbeschluss|standardvertragsklausel|pays tiers|clauses contractuelles types|décision d.adéquation|terceros países|cláusulas contractuales tipo|terceros países|paesi terzi|derde landen|países terceiros|standard contractual|standard data protection clauses|binding corporate rules|transfers? of (your )?personal (data|information)|international (data )?transfers?|\\bSCC|Data Privacy Framework|adequacy'],
     ] }), 'List recipients (incl. processors such as hosting, analytics, form tools). Where data goes outside the EEA (e.g. Google, Meta, US form tools), explain the transfer and the safeguard used.', unverified(S.gdpr)),
   R('EU-A2c', 'Privacy notice: retention periods', 2, 'GDPR art. 13(2)(a)',

@@ -1,6 +1,8 @@
 import dns from 'node:dns/promises';
 
-const DKIM_SELECTORS = ['default', 'google', 'selector1', 'selector2', 'k1', 'k2', 's1', 's2', 'mail', 'dkim', 'hostingermail1', 'mx', 'smtp', 'zoho', 'protonmail', 'fm1', 'mandrill', 'sendgrid', 'mailjet'];
+// Selectors of common mail hosts and sending services (Hostinger uses hostingermail-a/b/c, Resend "resend",
+// Mailchimp k1-k3, Microsoft selector1/2, Zoho zmail, Brevo mail/sib, MailerLite ml/litesrv, Amazon SES amazonses).
+const DKIM_SELECTORS = ['default', 'google', 'selector1', 'selector2', 'k1', 'k2', 'k3', 's1', 's2', 'mail', 'dkim', 'dkim1', 'dkim2', 'key1', 'key2', 'hostingermail1', 'hostingermail-a', 'hostingermail-b', 'hostingermail-c', 'resend', 'mx', 'smtp', 'zoho', 'zmail', 'protonmail', 'protonmail2', 'fm1', 'mandrill', 'sendgrid', 'smtpapi', 'mailjet', 'sib', 'brevo', 'ml', 'litesrv', 'mg', 'mailgun', 'amazonses', 'pm', 'everlytickey1'];
 
 const txt = async (name) => {
   try {

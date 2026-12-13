@@ -3,6 +3,8 @@ import { LIB_BANNERS, COMPROMISED_HOSTS, FORM_PROCESSORS, CAPTCHA_MARKERS } from
 import { truncate, safeUrl, uniq } from '../util.js';
 import { CHAIN_ERRORS } from '../tls.js';
 
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export const DOMAINS = {
   T: 'Transport & TLS',
   H: 'Browser hardening',
@@ -186,8 +188,9 @@ function hardening(ev) {
   const none = !have.csp && !have.xcto && !have.frame && !have.rp && !have.pp && !have.hsts;
   if (none && !ev.local) {
     out.push(finding('H', 'medium', 'No browser security headers at all', {
-      evidence: 'Missing: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy, Strict-Transport-Security.',
-      fix: 'Add Strict-Transport-Security, Content-Security-Policy, X-Content-Type-Options, frame-ancestors, Referrer-Policy and Permissions-Policy at the web server or CDN.',
+      // HSTS has its own finding (S-T01); it is not counted twice here.
+      evidence: 'Missing: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy (and HSTS, see the TLS finding).',
+      fix: 'Add Content-Security-Policy, X-Content-Type-Options, frame-ancestors, Referrer-Policy and Permissions-Policy at the web server or CDN.',
       cwe: 'CWE-693', owasp: OWASP.misconfig, key: 'no-headers',
     }));
   } else {
@@ -225,7 +228,16 @@ function hardening(ev) {
       const weak = issues.some((i) => i.includes('script-src'));
       out.push(finding('H', weak ? 'low' : 'info', 'Content-Security-Policy is weak', {
         evidence: issues.join('; '),
-        fix: "Use nonces or hashes instead of 'unsafe-inline', drop 'unsafe-eval', and add object-src 'none' and base-uri 'self'.",
+        // Only the steps this policy needs: "drop 'unsafe-eval'" for a policy without it reads like a wrong finding.
+        fix: `${cap(
+          [
+            issues.includes("'unsafe-inline' in script-src") && "use nonces or hashes instead of 'unsafe-inline' in script-src",
+            issues.includes("'unsafe-eval' in script-src") && "drop 'unsafe-eval'",
+            issues.includes('wildcard source in script-src') && 'list the script hosts instead of a wildcard',
+            issues.includes("no object-src 'none'") && "add object-src 'none'",
+            issues.includes('no base-uri') && "add base-uri 'self'",
+          ].filter(Boolean).join(', ')
+        )}.`,
         cwe: 'CWE-693', owasp: OWASP.misconfig,
       }));
     }
@@ -302,7 +314,7 @@ function exposure(ev) {
   for (const h of grouped.values()) {
     out.push(finding('X', h.severity, `${h.type} exposed in client code`, {
       evidence: `${h.value} in ${uniq(h.sources).slice(0, 3).join(', ')}${h.note ? `. ${h.note}` : ''}`,
-      fix: h.severity === 'info' ? 'Public by design: verify restrictions and access rules.' : 'Rotate the credential now, move it server-side, and remove it from the bundle and git history.',
+      fix: h.fix || (h.severity === 'info' ? 'Public by design: verify restrictions and access rules.' : 'Rotate the credential now, move it server-side, and remove it from the bundle and git history.'),
       cwe: 'CWE-798', owasp: OWASP.auth, effort: h.severity === 'info' ? 'S' : 'M', key: 'secret',
     }));
   }

@@ -145,6 +145,10 @@ Every row carries its legal basis and, unless it is good practice, a maximum pen
 
 Secret detection uses a keyword prefilter before any regular expression runs, so large bundles stay fast, plus an entropy filter for generic matches. Code-pattern findings from `scan` are candidates: confirm that user input reaches them before treating them as vulnerabilities.
 
+The security score is 100 minus the findings of this passive outside view. It does not test login and sessions, access control, APIs, business logic or anything behind authentication, so a high score means nothing was found in what is visible from outside, not that the application is secure. Every report says so next to the score.
+
+Sites rendered by JavaScript: without `--browser` the checks that need the rendered page are MANUAL. With `--browser`, the links and buttons of the rendered page (a React footer) count, and the legal pages they link are read in the browser. A page that draws its content on a `<canvas>` (Flutter web, game engines) cannot be read by this audit, crawlers or screen readers: the report says so and leaves those checks MANUAL.
+
 ### 3. SEO and GEO (28 checks)
 
 **SEO (22):** title and meta description length, single H1 and heading order, image alt text, canonical URL, indexability, lang and hreflang, Open Graph and Twitter cards, viewport, doctype, charset and favicon, schema.org JSON-LD validity, robots.txt, XML sitemap, real 404 status, one canonical host, broken internal links, server response time, compression, page weight, render-blocking scripts, asset caching, image dimensions and formats, and Largest Contentful Paint with `--browser`.

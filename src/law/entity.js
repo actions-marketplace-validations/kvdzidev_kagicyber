@@ -14,8 +14,9 @@ export const FORMS = [
   { name: 'sp.j.', re: /\bsp\.\s?j\.|spółk\p{L}* jawn\p{L}*/iu, pl: true, krs: true },
   { name: 'spółka partnerska', re: /spółk\p{L}* partnersk\p{L}*|\bsp\.\s?p\./iu, pl: true, krs: true },
   { name: 'fundacja / stowarzyszenie', re: /\bfundacj[aię]\b|\bstowarzyszeni[ea]\b/iu, pl: true, krs: true },
-  { name: 'GmbH / AG / UG', re: /\b(GmbH|AG|UG)\b/u },
-  { name: 'SARL / SAS', re: /\b(SARL|SAS|SASU|EURL)\b/u },
+  // Whole words only: "\b" ends a word at a non-ASCII letter, so "USĹUG" (a garbled "USŁUG") would hold "UG".
+  { name: 'GmbH / AG / UG', re: /(?<![\p{L}\d])(GmbH|AG|UG)(?![\p{L}\d])/u },
+  { name: 'SARL / SAS', re: /(?<![\p{L}\d])(SARL|SAS|SASU|EURL)(?![\p{L}\d])/u },
   { name: 'S.r.l. / S.p.A.', re: /\bS\.r\.l\.|\bS\.p\.A\./u },
   { name: 'S.L.', re: /\bS\.L\.U?(?![\p{L}])/u },
   { name: 'B.V. / N.V.', re: /\b[BN]\.V\.(?![\p{L}])/u },

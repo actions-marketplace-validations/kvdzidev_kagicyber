@@ -46,7 +46,7 @@ export function renderTerminal(r, { verbose = false } = {}) {
   p();
   const line = (n, label, score, extra) => p(`  ${n}. ${c.bold(pad(label, 11))} ${scoreCol(score)(c.bold(pad(score == null ? '-' : `${score}/100`, 8)))} ${bar(score)}  ${c.grey(extra)}`);
   line(1, 'Compliance', r.scores.compliance, `coverage ${pct(r.scores.complianceCoverage)}`);
-  line(2, 'Security', r.scores.security, `grade ${r.scores.grade}`);
+  line(2, 'Security', r.scores.security, `grade ${r.scores.grade}, outside view only`);
   line(3, 'SEO/GEO', r.scores.seo, `coverage ${pct(r.scores.seoCoverage)}`);
   p();
 
@@ -80,11 +80,10 @@ export function renderTerminal(r, { verbose = false } = {}) {
     p(`            ${c.grey(truncate(f.evidence, 150))}`);
   });
   const hidden = r.security.findings.filter((f) => !f.ignored && f.severity === 'info').length;
-  if (hidden && !verbose) {
-    L.pop();
-    p(c.grey(`   + ${hidden} INFO finding(s): use --verbose or the Markdown report`));
-    p();
-  }
+  L.pop();
+  if (hidden && !verbose) p(c.grey(`   + ${hidden} INFO finding(s): use --verbose or the Markdown report`));
+  if (r.security.scope) p(c.dim(`   ${r.security.scope}`));
+  p();
   section('3. SEO and GEO', r.seo.checks.filter((x) => !x.ignored && (verbose || (x.status !== 'pass' && x.status !== 'na'))), (ch) => {
     const s = STATUS[ch.status];
     p(`   ${s.color(pad(s.label, 8))} ${c.grey(pad(ch.id, 7))} ${ch.title}`);
