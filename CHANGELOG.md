@@ -2,6 +2,32 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
+## [Unreleased]
+
+A check of three React sites by hand (a Polish ranking site, a Polish web agency and a SaaS), every row compared with the live site, then a regression run on the 62-site corpus: no row got worse, FAIL rows 156 to 147.
+
+### Sites rendered by JavaScript
+- With `--browser`, the links and buttons of the rendered homepage count, and legal pages linked only there are read in the browser (a React footer with "Polityka prywatności" and "Regulamin" was invisible before, even with `--browser`). SEO-03 reads the rendered H1.
+- Legal pages listed in the sitemap are found when the homepage HTML has no links; their HTML is the app shell, so rules that read them are MANUAL without `--browser`, not FAIL.
+- Without `--browser`, rules that look for a link on a homepage rendered by JavaScript are MANUAL ("Regulamin" was reported missing although the footer links it). C-02 is MANUAL instead of "found but not linked".
+- A page drawn on a `<canvas>` (most of the screen, almost no text) is reported as unreadable by the audit, crawlers and screen readers.
+
+### Legal pages
+- A legal page sent as a file (`application/octet-stream`, `Content-Disposition: attachment`) is reported: browsers download it instead of showing it (C-03 for the privacy policy, C-11 for the terms).
+- Text saved with a broken encoding (UTF-8 read as Windows-1250/1252 and saved again, "Ĺ›" for "ś") is repaired before the rules read it, so the UODO complaint, the sole trader and the register data are found; C-03 still reports the garbled text, with the right fix (convert it back; re-saving keeps it garbled). The terms are checked too.
+- A policy or terms that say they are not final ("Pre-launch version", "will be published here on 10 December") cannot pass C-04 and make C-11 PARTIAL.
+- C-04 and EU-A2b read plain English: "complain to your data protection authority", "who processes data for us", "service providers".
+- EU-A3e: a "Cookie settings" `<button>` inside the page footer counts (it failed on every site that used a button instead of a link).
+- A short link keyword is a whole word ("owu" matched inside a long card link), and the most specific keyword is tried first.
+- A legal form must be a whole word: a garbled "USŁUG" no longer contains a German "UG".
+- C-06 without a browser: a banner found only in the JavaScript bundles with no reject label next to it is MANUAL, not PARTIAL (short labels are not in the bundle strings).
+
+### Security, SEO and reports
+- Every report states what the security score covers: a passive outside view, not login, sessions, access control, APIs or business logic.
+- A Google browser key (Maps) gets "restrict it by referrer and API" instead of "move it server-side"; a weak CSP lists only the changes that policy needs. "No security headers at all" no longer counts HSTS, which has its own finding.
+- DKIM: 20 more selectors (Hostinger hostingermail-a/b/c, Resend, Brevo, MailerLite, Mailgun, Amazon SES and others).
+- SEO-03 joins letters split into spans ("B u i l t" was "Built") and no longer takes an H1 inside `<noscript>` for the page's H1. SEO-19 ignores `nomodule` scripts. SEO-22 grades CLS as well as LCP.
+
 ## [1.1.2] - 2026-12-12
 
 An accuracy pass. Two user reports (a Polish operator on a multilingual Astro site, a US SaaS shown UK rules) were followed by a check of every FAIL and PARTIAL on 12 real sites in the US, UK, Poland, Germany, France and Estonia, and then on 50 more: 10 online shops, 10 large companies and 30 small businesses in 25 countries in Europe, the Americas, Asia, Africa and Australia, audited three times. Each false result was traced to its cause and fixed, with a regression test. Rules version 2026.12.2.

@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlToText, sameBrand } from '../src/util.js';
+import { htmlToText, sameBrand, repairMojibake, countMojibake } from '../src/util.js';
 import { parseHtml } from '../src/html.js';
 import { findAddress } from '../src/address.js';
 import { findRegId, detectSiteTypes, runComplianceChecks } from '../src/checks/compliance.js';
 import { detectEntity } from '../src/law/entity.js';
 import { detectJurisdictions, outsideEu } from '../src/jurisdiction.js';
 import { selectRules } from '../src/law/rules.js';
-import { classifyLink, privacyQuality } from '../src/collect.js';
+import { classifyLink, privacyQuality, pageRecord, legalCandidates, sitemapLegal } from '../src/collect.js';
+import { securityScope } from '../src/audit.js';
 import { GRANTS_PERIOD, NEWSLETTER_SUBSCRIPTION } from '../src/law/context.js';
 import { evaluateLaw } from '../src/law/evaluate.js';
 import { scanText } from '../src/checks/secrets.js';
@@ -369,4 +370,86 @@ test('a legal page the server refused (429, 403) is MANUAL; a 404 is still a fin
   }
   assert.match(evidenceOf(at(429), 'DE-02'), /HTTP 429/);
   assert.equal(statusOf(at(404), 'DE-01'), 'fail');
+});
+
+// Errors found by checking the audits of three React sites (allranker.pl, devperium.pl, kagicyber.com) by hand.
+
+/** Polish text saved as UTF-8 after being read as Windows-1250, as the server sends it (UTF-8 again). */
+const garble = (s) => new TextDecoder('windows-1250').decode(new TextEncoder().encode(s));
+
+test('text with a broken encoding is repaired for the checks and reported', () => {
+  const good = 'KATALOG USŁUG. Skarga do Prezesa Urzędu Ochrony Danych Osobowych. Jacek Kowalski, prowadzący działalność gospodarczą, NIP 5842877433.';
+  assert.equal(repairMojibake(garble(good)), good);
+  assert.ok(countMojibake(garble(good)) >= 3);
+  // Served as a file: browsers download it. "Ł" garbled carries a control character, so the repair runs on the HTML.
+  const rec = pageRecord('privacy', { href: 'https://x.pl/polityka-prywatnosci', text: '' }, { status: 200, headers: { 'content-type': 'application/octet-stream' }, body: `<html><body><p>${garble(good)}</p></body></html>` });
+  assert.equal(rec.download, 'application/octet-stream');
+  assert.ok(rec.garbled >= 3);
+  assert.match(rec.text, /USŁUG/);
+  assert.match(rec.text, /Prezesa Urzędu Ochrony Danych/);
+  // "USĹUG" never holds a German "UG".
+  assert.equal(detectEntity(`${htmlToText(garble('KATALOG USŁUG'))} ${good}`, { host: 'x.pl' }).kind, 'sole-trader');
+  const ev = cev({ text: 'Ranking' });
+  ev.pages = [{ ...rec, kind: 'privacy' }, { kind: 'terms', url: 'https://x.pl/regulamin', status: 200, text: good, download: 'application/octet-stream', garbled: 12, garbledSample: 'Ĺ‚' }];
+  const r = byId(runComplianceChecks(ev, ['company']));
+  assert.equal(r['C-03'].status, 'fail');
+  assert.match(r['C-03'].evidence, /download a file/);
+  assert.match(r['C-03'].evidence, /broken character encoding/);
+  assert.equal(r['C-11'].status, 'partial');
+});
+
+test('controls in the footer, letter-by-letter headings, noscript headings and nomodule scripts', () => {
+  const h = parseHtml('<html><head><script src="/polyfills.js" nomodule></script></head><body><noscript><h1>Fallback</h1></noscript><h1><span>B</span><span>u</span><span>i</span><span>l</span><span>t</span> for you</h1><footer><button>Ustawienia cookies</button></footer><div class="banner"><button>Ustawienia</button></div></body></html>', 'https://x.pl/');
+  assert.equal(h.headBlockingScripts, 0);
+  assert.deepEqual(h.headings.map((x) => [x.text, !!x.noscript]), [['Fallback', true], ['Built for you', false]]);
+  assert.deepEqual(h.buttons.map((b) => [b.text, !!b.inFooter]), [['Ustawienia cookies', true], ['Ustawienia', false]]);
+  const law = evaluateLaw(lawResult({ home: 'Konto', inventory: { trackers: [{ name: 'Google Analytics' }] }, buttons: [{ text: 'Ustawienia cookies', label: '', id: '', cls: '', inFooter: true }] }));
+  assert.equal(statusOf(law, 'EU-A3e'), 'pass');
+  const banner = evaluateLaw(lawResult({ home: 'Konto', inventory: { trackers: [{ name: 'Google Analytics' }] }, buttons: [{ text: 'Ustawienia cookies', label: '', id: '', cls: '' }] }));
+  assert.notEqual(statusOf(banner, 'EU-A3e'), 'pass');
+});
+
+test('a short link keyword is a whole word; the most specific keyword wins', () => {
+  const card = { text: '04 revamp strony odświeżenie po nowemu', href: 'https://sklep.pl/uslugi#revamp' };
+  assert.notEqual(statusOf(evaluateLaw(lawResult({ home: 'Dodaj do koszyka', links: [card] })), 'PL-01'), 'pass');
+  const law = evaluateLaw(lawResult({ home: 'Dodaj do koszyka', links: [card, { text: 'Regulamin', href: 'https://sklep.pl/regulamin' }] }));
+  assert.match(evidenceOf(law, 'PL-01'), /regulamin/i);
+});
+
+test('without a browser, the footer links of a JavaScript homepage are unknown, not missing', () => {
+  const r = lawResult({ home: 'Dodaj do koszyka', terms: 'Regulamin sklepu. Reklamacje rozpatrujemy w 14 dni.' });
+  r.evidence.html.clientRendered = true;
+  assert.equal(statusOf(evaluateLaw(r), 'PL-01'), 'manual');
+});
+
+test('legal pages from the rendered links and from the sitemap', () => {
+  const byKind = legalCandidates([{ href: 'https://x.pl/polityka-prywatnosci', text: 'Polityka prywatności' }, { href: 'https://x.pl/', text: 'Start' }, { href: 'https://other.com/privacy', text: 'Privacy' }], 'x.pl', 'https://x.pl/');
+  assert.deepEqual(Object.keys(byKind), ['privacy']);
+  assert.deepEqual(sitemapLegal(['https://x.pl/', 'https://x.pl/uslugi', 'https://x.pl/regulamin', 'https://x.pl/polityka-prywatnosci', 'https://evil.com/privacy'], 'x.pl'), { terms: 'https://x.pl/regulamin', privacy: 'https://x.pl/polityka-prywatnosci' });
+});
+
+test('a privacy policy that says it is not final cannot pass; plain-English complaint and recipients count', () => {
+  const text = `${'Privacy policy. '.repeat(30)} The data controller is Example Ltd. We process your data for the purpose of providing the service, on the legal basis of a contract. We keep it for 12 months. Your rights: access, rectification, erasure. You may also complain to your data protection authority. Who processes data for us: Hostinger, Stripe.`;
+  const ev = cev({ text: 'App' });
+  ev.pages = [{ kind: 'privacy', url: 'https://example.com/privacy', status: 200, linkText: 'Privacy', text }];
+  assert.equal(byId(runComplianceChecks(ev, ['company']))['C-04'].status, 'pass');
+  ev.pages[0].text = `Pre-launch version. The full policy, including the controller's details, will be published here on 10 December 2026. ${text}`;
+  const draft = byId(runComplianceChecks(ev, ['company']))['C-04'];
+  assert.equal(draft.status, 'partial');
+  assert.match(draft.evidence, /not final/);
+});
+
+test('a page drawn on a canvas is reported as unreadable, not as missing', () => {
+  const ev = cev({ text: '' });
+  ev.html.clientRendered = true;
+  ev.browser = { ran: true, renderedWords: 4, home: { canvasShare: 0.95, links: [], buttons: [], h1: [] }, cookies: [], trackerRequests: [], trackerCookies: [], banner: { found: false } };
+  const r = byId(runComplianceChecks(ev, ['company']));
+  assert.equal(r['C-02'].status, 'manual');
+  assert.match(r['C-02'].evidence, /canvas/);
+});
+
+test('fix advice matches the finding: a Maps browser key is restricted, a CSP gets only what it lacks', () => {
+  const [maps] = scanText('const m = "https://maps.googleapis.com/maps/api/js?key=AIzaSyA1234567890abcdefghijklmnopqrstuv";', 'app.js');
+  assert.match(maps.fix, /restrict the key/i);
+  assert.match(securityScope(), /not that the application is secure/);
 });

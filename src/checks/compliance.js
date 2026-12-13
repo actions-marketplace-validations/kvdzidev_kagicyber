@@ -1,6 +1,6 @@
 import { TRACKERS, PRIVACY_FRIENDLY_ANALYTICS, TRACKER_COOKIES, CMPS, EMBEDS, FORM_PROCESSORS } from '../knowledge.js';
 import { parseSetCookie } from './security.js';
-import { safeUrl, uniq, truncate, sameSite, PRIVACY_WORDS, blockedStatus } from '../util.js';
+import { safeUrl, uniq, truncate, sameSite, PRIVACY_WORDS, PLAIN_EN, blockedStatus } from '../util.js';
 import { siteLanguage, pageLang, unsupportedLang, langNote } from '../law/lang.js';
 import { checkIds } from '../ids.js';
 import { findAddress } from '../address.js';
@@ -10,7 +10,6 @@ import { outsideEu } from '../jurisdiction.js';
 export const outsideEuNote = (top) => `The operator looks established ${top.confidence === 'low' ? `outside the EU (weak signals: ${top.name})` : `in ${top.name}`}: EU law applies only if it offers goods or services to, or monitors, people in the EU (GDPR art. 3(2)).`;
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const MOJIBAKE = /Ä[…\u0085\u0099\u0087\u008d]|Å[›¼‚ºž›„]|Ã[©¡³¼¶¤±§ª]|â€[™œ“”\u009d\u0093\u0094]|Ĺ[›‚ş]|Ä‡|Ä™/g;
 const rx = (s) => new RegExp(s, 'iu');
 
 const ACCEPT = /\b(accept all|accept cookies|allow all|allow cookies|got it|i agree|agree and (close|continue)|ok, got it|zaakceptuj|akceptuj|akceptuję|zgadzam się|alle akzeptieren|akzeptieren|einverstanden|geht klar|tout accepter|j'accepte|aceptar|accetta|alles accepteren|accepteren|accepteer|aceitar|godkänn|acceptera|godta|hyväksy|souhlasím|přijmout|elfogad|acceptă)/giu;
@@ -51,6 +50,19 @@ export function findRegId(text) {
   return s.match(REG_ID_LABELLED) || s.match(REG_ID_BARE);
 }
 export const REG_ID = REG_ID_LABELLED;
+
+/**
+ * A legal text that says it is not final ("Pre-launch version", "the controller will be published here on 10 December",
+ * "wersja robocza"): what it promises is not there yet, so it cannot pass as complete.
+ */
+// Only phrases about the document itself: "when the site will be published" in a web agency's own copy is not one.
+const DRAFT = /pre-?launch (version|draft|notice|policy|terms)|draft (version|policy|terms)|this (policy|notice|document|page) is (a )?(draft|placeholder|preliminary)|(will|to) be (published|added|completed|provided|announced) here|(details|information|identity)[^.]{0,60}(will|to) be (published|added|completed|provided)|lorem ipsum|to be confirmed in legal review|wersj[aię] robocz|projekt (polityki|regulaminu)|(polityk|regulamin|dokument|dane administratora)[^.]{0,80}zostan(ie|ą) (opublikowan|uzupełnion|podan)\p{L}*|wird (in kürze|noch) (veröffentlicht|ergänzt)/iu;
+export function draftSnippet(text) {
+  const m = String(text || '').match(DRAFT);
+  if (!m) return null;
+  const s = text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 60).replace(/\s+/g, ' ').trim();
+  return s.length > 140 ? `${s.slice(0, 137)}...` : s;
+}
 export const PRIVACY_GROUPS = [
   // A policy that names a company and defines it as "we" ("Replit, Inc. ("Replit", "we")", "X Ltd ("we", "us")")
   // identifies the controller without using the word.
@@ -60,8 +72,8 @@ export const PRIVACY_GROUPS = [
   ['retention', `retention|retain|stored for|kept for|how long (we|do we|will we) (keep|store|hold)|(keep|store|hold) [^.]{0,60}\\bfor (up to )?\\d+ (years?|months?|days)|przechowyw|przechowuj|okres przechowywania|speicherdauer|aufbewahr|gespeichert|durée de conservation|conserv|plazo de conservación|periodo di conservazione|bewaartermijn|bewaren|prazo de conservação|${PRIVACY_WORDS.retention}`],
   // Rights are written many ways: "right of access", "Your rights: access, rectification, erasure", "rights of the data subject".
   ['data-subject rights', `(right|prawo) (of |to |do )?(access|dostępu)|your rights|rights of (the )?data subjects?|data[- ]subject rights|rectification|right to (erasure|be forgotten|object|data portability)|data portability|przysługuje (Pani|Panu|Państwu|Ci) prawo|prawa osób|prawo do (sprostowania|usunięcia|przenoszenia|sprzeciwu|ograniczenia)|auskunft|ihre rechte|betroffenenrechte|recht auf (berichtigung|löschung)|droit d.accès|vos droits|droit de rectification|derecho de acceso|sus derechos|derechos arco|derecho de (rectificación|supresión)|diritto di accesso|i tuoi diritti|diritti dell.interessato|recht op inzage|uw rechten|direito de acesso|seus direitos|direitos do titular|${PRIVACY_WORDS.rights}`],
-  ['complaint to a supervisory authority', `supervisory authority|\\bUODO\\b|PUODO|Urzęd(u|em) Ochrony Danych|skarg|aufsichtsbehörde|beschwerde|\\bCNIL\\b|réclamation|\\bAEPD\\b|reclamación|\\bGarante\\b|reclamo|Autoriteit Persoonsgegevens|\\bICO\\b|complaint|${PRIVACY_WORDS.complaint}`],
-  ['recipients', `recipient|odbiorc|podmiot(y|om) przetwarzaj|powierz|empfänger|auftragsverarbeit|destinataire|destinatario|ontvanger|destinatários|processor|${PRIVACY_WORDS.recipients}`],
+  ['complaint to a supervisory authority', `supervisory authority|\\bUODO\\b|PUODO|Urzęd(u|em) Ochrony Danych|skarg|aufsichtsbehörde|beschwerde|\\bCNIL\\b|réclamation|\\bAEPD\\b|reclamación|\\bGarante\\b|reclamo|Autoriteit Persoonsgegevens|\\bICO\\b|complaint|${PLAIN_EN.complaint}|${PRIVACY_WORDS.complaint}`],
+  ['recipients', `recipient|odbiorc|podmiot(y|om) przetwarzaj|powierz|empfänger|auftragsverarbeit|destinataire|destinatario|ontvanger|destinatários|processor|${PLAIN_EN.recipients}|${PRIVACY_WORDS.recipients}`],
 ];
 
 /** Inventory of trackers, consent managers, embeds and banners visible in markup and first-party JS. */
@@ -111,7 +123,11 @@ export function inventory(ev, bundleText = '') {
   for (const p of FORM_PROCESSORS) if (p.re.test(rawBundles) && !processors.includes(p.name)) processors.push(p.name);
   const firstResponseCookies = (ev.home.setCookies || []).map(parseSetCookie);
   const trackerCookies = firstResponseCookies.filter((c) => TRACKER_COOKIES.some((re) => re.test(c.name)));
-  const customBanner = findBanner(`${ev.html.text}\n${bundleText}`) || findSharedBanner(ev.pages || []);
+  // A banner read from the JavaScript bundles is a list of strings, not a layout: short button labels ("Odrzuć") are
+  // not kept and the reject label may sit far from the accept one, so a missing reject there is unknown.
+  const inHtml = findBanner(ev.html.text);
+  const inCode = !inHtml && bundleText ? findBanner(bundleText) : null;
+  const customBanner = inHtml || (inCode && { ...inCode, fromCode: true }) || findSharedBanner(ev.pages || []);
   // Signs of a consent banner that a script renders (no CMP we know, no banner text in the HTML): a cookie-settings
   // control, an element named like a banner, a cookie policy. Without a browser they make a missing banner unproven.
   const consentHints = [];
@@ -290,8 +306,11 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
   const otherLang = unsupportedLang(lang);
   // An app shell: the homepage HTML is rendered by JavaScript and has (almost) no links, so a missing privacy link
   // says nothing about the page people see. Only a browser run can tell.
-  const shell = spa && ev.html.links.length < 5 && !Object.keys(rendered).length;
-  const shellNote = `The homepage is rendered by JavaScript and its HTML has ${ev.html.links.length} link(s), so the footer could not be read. Run with --browser.`;
+  const canvas = b && (b.home?.canvasShare || 0) >= 0.5 && (b.renderedWords ?? 0) < 80;
+  const shell = (spa && ev.html.links.length < 5 && !Object.keys(rendered).length) || canvas;
+  const shellNote = canvas
+    ? `The page draws its content on a <canvas> (${Math.round(b.home.canvasShare * 100)}% of the screen, ${b.renderedWords} words of text): links and legal texts drawn there cannot be read by this audit, crawlers or screen readers. Check them by hand, and publish the legal pages as HTML pages linked from the page.`
+    : `The homepage is rendered by JavaScript and its HTML has ${ev.html.links.length} link(s), so the footer could not be read.${b ? ' The rendered page had no links either.' : ' Run with --browser.'}`;
   const privacyLang = privacy ? pageLang(privacy, privacyText) || lang : lang;
 
   // C-01 operator identity. Name, geographic address and e-mail are always required (art. 5(1)(a)-(c));
@@ -344,9 +363,11 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
     const basis = 'GDPR art. 12(1), 13; Article 29 WP Guidelines on transparency (WP260 rev.01) para. 11 (a link on every page)';
     out.push(
       privacy && !privacy.guessed
-        ? check('C-02', 'privacy-linked', title, 3, 'pass', `Link "${truncate(privacy.linkText, 40)}" to ${privacy.url}`, basis, '')
+        ? check('C-02', 'privacy-linked', title, 3, 'pass', `Link "${truncate(privacy.linkText, 40)}" to ${privacy.url}${privacy.linkedIn ? ` (in the page rendered by JavaScript)` : ''}`, basis, '')
+        : privacy?.guessed && spa && !b
+          ? check('C-02', 'privacy-linked', title, 3, 'manual', `Found at ${privacy.url}${privacy.fromSitemap ? ' (listed in the sitemap)' : ''}. The homepage is rendered by JavaScript, so its footer links are not in the HTML: run with --browser to check the link.`, basis, 'Make sure the privacy policy is linked in the footer of every page.')
         : privacy?.guessed
-          ? check('C-02', 'privacy-linked', title, 3, 'partial', `Found at ${privacy.url} but not linked from the homepage.`, basis, 'Link the privacy policy in the footer of every page.')
+          ? check('C-02', 'privacy-linked', title, 3, 'partial', `Found at ${privacy.url}${privacy.fromSitemap ? ' (listed in the sitemap)' : ''} but not linked from the homepage${b ? ', also not after JavaScript rendering' : ''}.`, basis, 'Link the privacy policy in the footer of every page.')
           : shell
             ? check('C-02', 'privacy-linked', title, 3, 'manual', shellNote, basis, 'Make sure a privacy policy is linked in the footer of every page.')
           : otherLang
@@ -364,11 +385,17 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
     else if (privacy.sameAs) out.push(check('C-03', 'privacy-readable', title, 3, 'manual', 'Shares a URL with another legal page; read it manually.', 'GDPR art. 12(1)', ''));
     else {
       const own = textOfPage(privacy);
-      const moj = (own.match(MOJIBAKE) || []).length;
+      const moj = privacy.garbled || 0;
+      // Both faults on one page are reported together: fixing one leaves the other.
+      const faults = [
+        privacy.download && `the policy at ${privacy.url} is sent as ${privacy.download.split(';')[0]}, so browsers download a file instead of showing it`,
+        moj >= 3 && `broken character encoding (${moj} garbled sequences such as "${privacy.garbledSample}": UTF-8 text that was read as Windows-1250/1252 and saved again)`,
+      ].filter(Boolean);
+      const faultFix = [privacy.download && 'Serve the page as Content-Type: text/html; charset=utf-8 (check the web server rule for this path).', moj >= 3 && 'Convert the text back to correct UTF-8 or paste the original text again: re-saving the garbled file as UTF-8 keeps the garbled characters.'].filter(Boolean).join(' ');
       if (!privacy.status) out.push(check('C-03', 'privacy-readable', title, 3, 'manual', `${privacy.url} could not be fetched (${privacy.error || 'no response'}); check it manually.`, 'GDPR art. 12(1)', ''));
       else if (blockedStatus(privacy.status)) out.push(check('C-03', 'privacy-readable', title, 3, 'manual', `${privacy.url} answered HTTP ${privacy.status} (rate limit, bot protection or server error), so it was not read: check it in a browser.`, 'GDPR art. 12(1)', ''));
       else if (privacy.status !== 200) out.push(check('C-03', 'privacy-readable', title, 3, 'fail', `${privacy.url} returned HTTP ${privacy.status}.`, 'GDPR art. 12(1)', 'Fix the link or the page.'));
-      else if (moj >= 3) out.push(check('C-03', 'privacy-readable', title, 3, 'fail', `Broken character encoding (${moj} garbled sequences such as "${(own.match(MOJIBAKE) || [''])[0]}").`, 'GDPR art. 12(1): clear and plain language', 'Save the file as UTF-8 and send Content-Type: text/html; charset=utf-8.'));
+      else if (faults.length) out.push(check('C-03', 'privacy-readable', title, 3, 'fail', `${cap(faults.join('; and '))}.`, 'GDPR art. 12(1): easily accessible, clear and plain language', faultFix));
       else if (privacy.pdf) out.push(check('C-03', 'privacy-readable', title, 3, 'manual', `${privacy.url} is a PDF, which was not read. A PDF is allowed if it opens in the browser and is easy to read; a web page is easier on phones.`, 'GDPR art. 12(1)', ''));
       else if (own.length < 600 && spa) out.push(check('C-03', 'privacy-readable', title, 3, 'partial', 'HTTP 200, but the text is rendered by JavaScript (empty HTML). Visitors see it; crawlers and archive tools may not.', 'GDPR art. 12(1)', 'Pre-render or server-render legal pages so the text is in the HTML.'));
       else if (own.length < 600) out.push(check('C-03', 'privacy-readable', title, 3, 'partial', `Only ${own.length} characters of text.`, 'GDPR art. 12(1)', 'Serve the full policy as HTML text.'));
@@ -399,8 +426,10 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
       // Trackers the site loads that the policy never names. GDPR art. 13(1)(e) allows "categories of recipients",
       // so this is a note, not a lower status: a policy that says "analytics providers" may still be complete.
       const trackersNotNamed = uniq([...inv.trackers.map((t) => t.name), ...inv.dynamicTrackers]).filter((name) => !trackerNamed(name, privacyText));
-      const note = `${processorsNotNamed.length ? ` Not named: ${processorsNotNamed.join(', ')}.` : ''}${trackersNotNamed.length ? ` Trackers in use that the policy does not name (fine if it lists the category, e.g. "analytics providers"): ${trackersNotNamed.slice(0, 6).join(', ')}.` : ''}`;
-      out.push(check('C-04', 'privacy-content', title, 3, processorsNotNamed.length && status === 'pass' ? 'partial' : status, `${found.length}/${PRIVACY_GROUPS.length} elements found (source: ${privacySource})${missing.length ? `; missing: ${missing.join(', ')}` : ''}.${note}${status === 'manual' && privacy.fullPdf ? ` This page links the full statement as a PDF (${privacy.fullPdf}), which was not read; check that it has the missing items.` : status === 'manual' ? ` ${privacy.url} has ${privacyText.length.toLocaleString('en')} characters but almost none of the items: the policy may be loaded by JavaScript or be on another page this one links to (a summary page, a PDF). Check it in a browser or run with --browser.` : ''}`, 'GDPR art. 13(1)(a)-(f), 13(2)(a)-(f)', 'Name the controller with address, each purpose with its legal basis (and the legitimate interest where used), recipients (incl. hosting, form and analytics providers), transfers outside the EEA with the safeguard, retention, all rights and the right to complain to the supervisory authority.'));
+      // The bundles hold every string of the app, not the policy: a draft phrase there says nothing about the policy.
+      const draft = privacySource === 'JavaScript bundles (page is rendered client-side)' ? null : draftSnippet(privacyText);
+      const note = `${draft ? ` The policy says it is not final: "${draft}"; what it promises for later does not count.` : ''}${processorsNotNamed.length ? ` Not named: ${processorsNotNamed.join(', ')}.` : ''}${trackersNotNamed.length ? ` Trackers in use that the policy does not name (fine if it lists the category, e.g. "analytics providers"): ${trackersNotNamed.slice(0, 6).join(', ')}.` : ''}`;
+      out.push(check('C-04', 'privacy-content', title, 3, (processorsNotNamed.length || draft) && status === 'pass' ? 'partial' : status, `${found.length}/${PRIVACY_GROUPS.length} elements found (source: ${privacySource})${missing.length ? `; missing: ${missing.join(', ')}` : ''}.${note}${status === 'manual' && privacy.fullPdf ? ` This page links the full statement as a PDF (${privacy.fullPdf}), which was not read; check that it has the missing items.` : status === 'manual' ? ` ${privacy.url} has ${privacyText.length.toLocaleString('en')} characters but almost none of the items: the policy may be loaded by JavaScript or be on another page this one links to (a summary page, a PDF). Check it in a browser or run with --browser.` : ''}`, 'GDPR art. 13(1)(a)-(f), 13(2)(a)-(f)', 'Name the controller with address, each purpose with its legal basis (and the legitimate interest where used), recipients (incl. hosting, form and analytics providers), transfers outside the EEA with the safeguard, retention, all rights and the right to complain to the supervisory authority.'));
     }
   }
 
@@ -457,7 +486,9 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
       out.push(
         inv.customBanner.reject
           ? check('C-06', 'consent-mechanism', title, 3, 'pass', `Custom consent banner ${inv.customBanner.shared ? "on the site's pages" : 'in the site code'} with "${inv.customBanner.accept}" and "${inv.customBanner.reject}". Run with --browser to confirm it shows.`, basis, 'Check that both buttons have the same visual weight.')
-          : check('C-06', 'consent-mechanism', title, 3, 'partial', `Custom consent banner with "${inv.customBanner.accept}" but no reject wording found.`, basis, 'Add "Reject all" on the first layer.')
+          : inv.customBanner.fromCode
+            ? check('C-06', 'consent-mechanism', title, 3, 'manual', `Custom consent banner in the site's JavaScript with "${inv.customBanner.accept}"; no reject wording was found next to it in the code, which does not show the layout. Run with --browser or check that the first layer offers a reject option.`, basis, 'Make sure "Reject all" sits next to "Accept all" with equal prominence.')
+            : check('C-06', 'consent-mechanism', title, 3, 'partial', `Custom consent banner with "${inv.customBanner.accept}" but no reject wording found.`, basis, 'Add "Reject all" on the first layer.')
       );
     } else if (otherLang) {
       out.push(check('C-06', 'consent-mechanism', title, 3, 'manual', `Trackers/embeds present (${[...htmlTrackers.map((t) => t.name), ...inv.dynamicTrackers, ...inv.embeds.map((e) => e.name)].slice(0, 4).join(', ')}) and no known consent platform in the code; a custom banner in ${lang} cannot be recognised by the keyword checks. Run with --browser or check manually.`, basis, 'Make sure non-essential scripts wait for opt-in and the banner offers a way to refuse.'));
@@ -547,9 +578,14 @@ export function runComplianceChecks(ev, types, { tech = [], jurisdictions = null
     const isShop = types.includes('shop');
     const isApp = types.includes('saas');
     const termsBroken = pages.terms && !pages.terms.sameAs && pages.terms.status && pages.terms.status !== 200;
+    const tp = pages.terms && !pages.terms.sameAs ? pages.terms : null;
+    const termsDraft = tp ? draftSnippet(textOfPage(tp)) : null;
+    const termsFaults = tp ? [tp.download && `it is sent as ${tp.download.split(';')[0]}, so browsers download a file instead of showing the page`, tp.garbled && `its text has a broken character encoding (${tp.garbled} garbled sequences such as "${tp.garbledSample}")`, termsDraft && `they say they are not final ("${termsDraft}")`].filter(Boolean) : [];
     out.push(
       termsBroken
         ? check('C-11', 'terms-linked', title, 2, 'partial', `Terms link ${truncate(pages.terms.url, 70)} returned HTTP ${pages.terms.status}.`, basis, 'Fix the terms link or the page.')
+        : termsFaults.length
+          ? check('C-11', 'terms-linked', title, 2, 'partial', `Terms found at ${truncate(tp.url, 70)}, but ${termsFaults.join(', and ')}.`, basis, `${tp.download ? 'Serve the page as Content-Type: text/html; charset=utf-8. ' : ''}${tp.garbled ? 'Convert the text back to correct UTF-8 (re-saving the garbled file keeps the garbled characters). ' : ''}${termsDraft ? 'Publish the final terms before taking orders or sign-ups.' : ''}`.trim())
         : terms
           ? check('C-11', 'terms-linked', title, 2, 'pass', `Terms link found (${truncate(terms.url || terms.href, 70)}).`, basis, '')
           : !isShop && !isApp

@@ -43,12 +43,14 @@ export function evaluateRule(rule, ctx) {
   const blocked = !pdf && !unread && pickKind(ctx.blockedKinds);
   // A homepage rendered by JavaScript with no legal links in its HTML (open.spotify.com: 0 links): the footer exists
   // only in the browser, so "no page" or "no link" is unknown, not missing.
-  const shell = ctx.ev?.html?.clientRendered && !(ctx.ev?.pages || []).length && ['text', 'count', 'link', 'lang'].includes(c.type);
+  // Without a browser, the links of a homepage rendered by JavaScript are unknown even when legal pages were found
+  // by their usual paths or in the sitemap (allranker.pl: the footer links "Regulamin", the HTML has no links).
+  const shell = ctx.ev?.html?.clientRendered && ((!(ctx.ev?.pages || []).length && ['text', 'count', 'link', 'lang'].includes(c.type)) || (c.type === 'link' && !ctx.browser?.ran));
   const miss = (evidence) =>
     pdf
       ? { status: 'manual', evidence: `${evidence} The ${pdf} page is a PDF, which was not read: check it there.` }
       : unread
-        ? { status: 'manual', evidence: `${evidence} The ${unread} page's HTML has no address, e-mail or register number, so its content is probably loaded by JavaScript: run with --browser or check it manually.` }
+        ? { status: 'manual', evidence: `${evidence} The text of the ${unread} page is not in its HTML (an address, e-mail or register number would be), so it is probably loaded by JavaScript: run with --browser or check it manually.` }
       : blocked
         ? { status: 'manual', evidence: `${evidence} The ${blocked} page answered HTTP ${ctx.blockedKinds.get(blocked)} (rate limit, bot protection or server error), so it was not read: check it in a browser.` }
       : shell && rule.missing !== 'manual'
@@ -63,7 +65,15 @@ export function evaluateRule(rule, ctx) {
         return { status: 'na', evidence: 'No trackers, embeds or consent manager detected: no cookie consent to withdraw.' };
       }
       // Same-site links only: a link to another company's legal notice is not this site's.
-      const hit = ctx.siteLinks.find((l) => kws.some((k) => l.text.includes(k) || l.href.includes(k.replace(/\s+/g, '-')) || l.href.includes(k)));
+      // Keywords in their order (the most specific first: "regulamin" before "owu"), and a short keyword only as a
+      // whole word: "owu" is inside many Polish words of a long card link ("Odświeżenie ... po nowemu").
+      const word = (k) => new RegExp(`(^|[^\\p{L}\\d])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}\\d]|$)`, 'u');
+      const matches = (l, k) => (k.length <= 4 ? word(k).test(l.text) || word(k).test(l.href) : l.text.includes(k) || l.href.includes(k.replace(/\s+/g, '-')) || l.href.includes(k));
+      let hit = null;
+      for (const k of kws) {
+        hit = ctx.siteLinks.find((l) => matches(l, k));
+        if (hit) break;
+      }
       if (hit) {
         const page = ctx.pageAt(hit.raw.href);
         if (page && page.status && page.status !== 200 && blockedStatus(page.status)) return { status: 'manual', evidence: `Link "${(hit.raw.text || '').slice(0, 50)}" to ${hit.raw.href} found, but the page answered HTTP ${page.status} (rate limit, bot protection or server error): check it in a browser.` };
@@ -78,7 +88,9 @@ export function evaluateRule(rule, ctx) {
         // A footer "link" that is really a script control (<a href="#">Cookie settings</a>) counts by its text; a <button>
         // with the same text is usually the banner's own second-layer button, which is gone once the visitor chooses.
         // A <button> styled as a footer item ("footer__buttonCookie" on ing.pl) stays on the page like a link.
-        const linkLike = (b) => (b.tag === 'a' || /footer/i.test(`${b.cls || ''} ${b.id || ''}`)) && kws.some((k) => (b.text || '').toLowerCase().includes(k));
+        // So is a <button> inside the page's <footer> ("Cookie settings" on kagicyber.com, "Ustawienia cookies" in a
+        // React footer): the banner's own buttons are never in the footer.
+        const linkLike = (b) => (b.tag === 'a' || b.inFooter || /footer/i.test(`${b.cls || ''} ${b.id || ''}`)) && kws.some((k) => (b.text || '').toLowerCase().includes(k));
         const btn = (ctx.ev.html?.buttons || []).find((b) => named(b) || linkLike(b) || reopen.test(b.id) || reopen.test(b.cls));
         if (btn) return { status: 'pass', evidence: `Button "${btn.label || btn.text || btn.id}"${btn.id ? ` (#${btn.id})` : ''} reopens the consent settings.` };
       }
@@ -103,7 +115,10 @@ export function evaluateRule(rule, ctx) {
       const missing = [];
       for (const [label, p] of c.groups) (rx(p).test(t) ? found : missing).push(label);
       const status = found.length >= c.min ? 'pass' : found.length >= Math.ceil(c.min / 2) && found.length > 0 ? 'partial' : rule.missing;
-      return { status, evidence: `${found.length}/${c.groups.length} elements found${found.length ? ` (${found.join(', ')})` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}.` };
+      const evidence = `${found.length}/${c.groups.length} elements found${found.length ? ` (${found.join(', ')})` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}.`;
+      // A page whose text was not read (PDF, JavaScript shell, refused): the missing items are unknown.
+      if (status !== 'pass' && (pdf || unread || blocked)) return miss(evidence);
+      return { status, evidence };
     }
     case 'signal': {
       const s = ctx.checks[c.check];

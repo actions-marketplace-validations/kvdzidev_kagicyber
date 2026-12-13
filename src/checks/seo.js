@@ -87,10 +87,17 @@ export function runSeoChecks(ev, { tech = [] } = {}) {
     );
   }
   {
-    const h1 = h.headings.filter((x) => x.level === 1);
-    const levels = h.headings.map((x) => x.level);
+    const live = h.headings.filter((x) => !x.noscript);
+    const h1 = live.filter((x) => x.level === 1);
+    const fallbackH1 = h.headings.filter((x) => x.noscript && x.level === 1);
+    const renderedH1 = ev.browser?.ran ? ev.browser.home?.h1 || [] : null;
+    const levels = live.map((x) => x.level);
     const skipped = levels.some((l, i) => i > 0 && l - levels[i - 1] > 1);
-    if (!h1.length) out.push(check('SEO-03', 'h1', 'One H1 heading', 2, 'fail', h.clientRendered ? 'No H1 in the HTML (headings are rendered by JavaScript).' : 'No H1 heading.', 'The H1 tells crawlers what the page is about.', 'Add exactly one H1 with the page topic.'));
+    // Google renders JavaScript, most other crawlers and link previews do not: an H1 that exists only after rendering
+    // is PARTIAL, not missing.
+    if (!h1.length && renderedH1?.length === 1) out.push(check('SEO-03', 'h1', 'One H1 heading', 2, 'partial', `No H1 in the HTML${fallbackH1.length ? ` (only "${truncate(fallbackH1[0].text, 50)}" inside <noscript>)` : ''}; after rendering: "${truncate(renderedH1[0], 70)}".`, 'Crawlers that do not run JavaScript see no main heading.', 'Pre-render or server-render the page so the H1 is in the HTML.'));
+    else if (!h1.length && fallbackH1.length && !h.clientRendered) out.push(check('SEO-03', 'h1', 'One H1 heading', 2, 'partial', `The only H1 is inside <noscript>: "${truncate(fallbackH1[0].text, 70)}".`, 'Visitors with JavaScript see no H1.', 'Add exactly one H1 with the page topic.'));
+    else if (!h1.length) out.push(check('SEO-03', 'h1', 'One H1 heading', 2, 'fail', h.clientRendered ? `No H1 in the HTML (headings are rendered by JavaScript${fallbackH1.length ? `; the <noscript> fallback has "${truncate(fallbackH1[0].text, 50)}"` : ''}${renderedH1 ? `; ${renderedH1.length} after rendering` : ''}).` : 'No H1 heading.', 'The H1 tells crawlers what the page is about.', 'Add exactly one H1 with the page topic.'));
     else if (h1.length > 1) out.push(check('SEO-03', 'h1', 'One H1 heading', 2, 'partial', `${h1.length} H1 headings.`, 'Several H1s dilute the main topic.', 'Keep one H1; use H2/H3 below it.'));
     else out.push(check('SEO-03', 'h1', 'One H1 heading', 2, skipped ? 'partial' : 'pass', `"${truncate(h1[0].text, 70)}"${skipped ? '; heading levels skip (e.g. H1 to H3)' : ''}.`, skipped ? 'A logical heading outline helps crawlers and screen readers.' : '', skipped ? 'Do not skip heading levels.' : ''));
   }
@@ -245,7 +252,14 @@ export function runSeoChecks(ev, { tech = [] } = {}) {
   if (ev.browser?.vitals) {
     const v = ev.browser.vitals;
     const lcp = v.lcp;
-    out.push(check('SEO-22', 'lcp', 'Largest Contentful Paint (lab, scanner location)', 2, lcp == null ? 'na' : lcp <= 2500 ? 'pass' : lcp <= 4000 ? 'partial' : 'fail', `LCP ${lcp ?? 'n/a'} ms, CLS ${v.cls ?? 'n/a'} (single headless load).`, lcp > 2500 ? 'LCP is a Core Web Vitals ranking signal.' : '', lcp > 2500 ? 'Optimise the hero image/text, server response and blocking resources.' : ''));
+    // Both lab vitals count: the worse of LCP (good <= 2.5 s, poor > 4 s) and CLS (good <= 0.1, poor > 0.25).
+    const grade = (x, good, poor) => (x == null ? null : x <= good ? 0 : x <= poor ? 1 : 2);
+    const gl = grade(lcp, 2500, 4000);
+    const gc = grade(v.cls, 0.1, 0.25);
+    const worst = gl == null && gc == null ? null : Math.max(gl ?? 0, gc ?? 0);
+    const why = [gl > 0 && 'LCP is a Core Web Vitals ranking signal.', gc > 0 && 'Layout shift (CLS) makes content jump while the visitor reads or clicks.'].filter(Boolean).join(' ');
+    const fix = [gl > 0 && 'Optimise the hero image/text, server response and blocking resources.', gc > 0 && 'Reserve space for images, embeds, fonts and late-rendered sections (e.g. the footer) so nothing moves after load.'].filter(Boolean).join(' ');
+    out.push(check('SEO-22', 'lcp', 'Core Web Vitals: LCP and CLS (lab, scanner location)', 2, worst == null ? 'na' : ['pass', 'partial', 'fail'][worst], `LCP ${lcp ?? 'n/a'} ms, CLS ${v.cls ?? 'n/a'} (single headless load).`, why, fix));
   }
 
   // GEO: generative engine optimisation

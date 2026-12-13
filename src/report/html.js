@@ -82,7 +82,7 @@ ${CSS}</head><body><div class="wrap">
 <table class="sum">
 ${row('Overall risk', r.scores.risk.toUpperCase(), '', RISKCLS[r.scores.risk])}
 ${row('Compliance', r.scores.compliance == null ? '-' : `${r.scores.compliance}/100`, `coverage ${pct(r.scores.complianceCoverage)}`, scoreCls(r.scores.compliance))}
-${row('Security', `${r.scores.grade} (${r.scores.security}/100)`, '', scoreCls(r.scores.security))}
+${row('Security', `${r.scores.grade} (${r.scores.security}/100)`, 'outside view only', scoreCls(r.scores.security))}
 ${row('SEO and GEO', r.scores.seo == null ? '-' : `${r.scores.seo}/100`, `coverage ${pct(r.scores.seoCoverage)}`, scoreCls(r.scores.seo))}
 ${row('Failed requirements', n('fail'), `${n('partial')} partial, ${n('manual')} need manual review`)}
 ${row('Critical or high findings', sev('critical') + sev('high'))}
@@ -93,7 +93,7 @@ ${r.strengths.length ? `<h2>What already works</h2><ul>${r.strengths.map((x) => 
 <p class="mut">Maximum penalties are statutory ceilings for ${esc(r.penaltyJurisdiction)}, not predictions.</p>
 <details open><summary>EU baseline <span class="mut">(${r.scores.complianceCore ?? '-'}/100, ${r.compliance.checks.length} checks)</span></summary>${compTable(r.compliance.checks.filter((x) => !x.ignored), true)}</details>
 ${setHtml}
-<h2>2. Security</h2><table><tr><th>Area</th><th></th><th>Result</th></tr>${tiles}</table>
+<h2>2. Security</h2>${r.security.scope ? `<p class="mut">${esc(r.security.scope)}</p>` : ''}<table><tr><th>Area</th><th></th><th>Result</th></tr>${tiles}</table>
 ${findings || '<p class="mut">No security findings.</p>'}
 <h2>3. SEO and GEO</h2><table><tr><th>ID</th><th>Check</th><th>Status</th><th>Evidence</th><th>Why it matters</th></tr>${seo}</table>
 <h2>Fix prompt</h2><p class="mut">Paste this into an AI coding assistant that has access to the site code, or hand it to a developer. It covers every failed and partial check above.</p><pre class="prompt">${esc(prompt)}</pre>

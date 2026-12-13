@@ -102,6 +102,10 @@ export function renderMarkdown(r) {
 
   p('## 2. Security');
   p();
+  if (r.security.scope) {
+    p(`> ${r.security.scope}`);
+    p();
+  }
   if (fs.length) {
     p('| ID | Severity | Finding | Evidence (secrets masked) | CWE / OWASP | Effort |');
     p('|---|---|---|---|---|---|');
