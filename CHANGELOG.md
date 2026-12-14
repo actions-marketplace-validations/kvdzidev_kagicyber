@@ -2,9 +2,9 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Legal rule updates also bump the rules version shown in every report (`RULES_VERSION` in `src/version.js`).
 
-## [Unreleased]
+## [1.1.3] - 2026-12-15
 
-A check of three React sites by hand (a Polish ranking site, a Polish web agency and a SaaS), every row compared with the live site, then a regression run on the 62-site corpus: no row got worse, FAIL rows 156 to 147.
+A check of three React sites by hand (a Polish ranking site, a Polish web agency and a SaaS), every row compared with the live site, then a regression run on the 62-site corpus: no row got worse, FAIL rows 156 to 147. Rules version 2026.12.3.
 
 ### Sites rendered by JavaScript
 - With `--browser`, the links and buttons of the rendered homepage count, and legal pages linked only there are read in the browser (a React footer with "Polityka prywatności" and "Regulamin" was invisible before, even with `--browser`). SEO-03 reads the rendered H1.
