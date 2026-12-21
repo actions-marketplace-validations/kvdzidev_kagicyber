@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { htmlToText, sameBrand, repairMojibake, countMojibake } from '../src/util.js';
 import { parseHtml } from '../src/html.js';
 import { findAddress } from '../src/address.js';
-import { findRegId, detectSiteTypes, runComplianceChecks } from '../src/checks/compliance.js';
+import { findRegId, detectSiteTypes, runComplianceChecks, PRIVACY_GROUPS } from '../src/checks/compliance.js';
 import { detectEntity } from '../src/law/entity.js';
 import { detectJurisdictions, outsideEu } from '../src/jurisdiction.js';
 import { selectRules } from '../src/law/rules.js';
@@ -437,6 +437,27 @@ test('a privacy policy that says it is not final cannot pass; plain-English comp
   const draft = byId(runComplianceChecks(ev, ['company']))['C-04'];
   assert.equal(draft.status, 'partial');
   assert.match(draft.evidence, /not final/);
+});
+
+test('a Polish policy in plain language: purposes without "cel", rights as a list; sp.k. is not a S.K.A.', () => {
+  const text = `${'Polityka prywatności. '.repeat(30)} Administrator danych. Administratorem Twoich danych osobowych jest Przykład Kowalski spółka komandytowa z siedzibą w Warszawie. Przetwarzamy dane, które nam przekażesz: imię i nazwisko, adres e-mail. Robimy to, aby odpowiedzieć na Twoją wiadomość. Podstawą prawną jest nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO). Korespondencję przechowujemy przez rok. Odbiorcy danych: dostawcy usług IT. Twoje prawa. Masz prawo do: dostępu do swoich danych, sprostowania danych, usunięcia danych, wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych.`;
+  const ev = cev({ text: 'Kontakt' });
+  ev.pages = [{ kind: 'privacy', url: 'https://x.pl/polityka-prywatnosci', status: 200, linkText: 'Polityka prywatności', text }];
+  const c04 = byId(runComplianceChecks(ev, ['company']))['C-04'];
+  assert.equal(c04.status, 'pass', c04.evidence);
+  assert.ok(privacyQuality(text) >= 7);
+  // Each phrasing alone, so a later edit cannot hide one behind another.
+  const purposes = new RegExp(PRIVACY_GROUPS.find(([l]) => l === 'purposes')[1], 'iu');
+  const rights = new RegExp(PRIVACY_GROUPS.find(([l]) => l === 'data-subject rights')[1], 'iu');
+  assert.match('Dane te są potrzebne, aby wyświetlić stronę.', purposes);
+  assert.match('Robimy to, aby odpowiedzieć na wiadomość.', purposes);
+  assert.doesNotMatch('Kliknij tutaj, aby przejść dalej.', purposes);
+  assert.match('Masz prawo do: dostępu do danych', rights);
+  assert.match('Twoje prawa', rights);
+  assert.doesNotMatch('Masz prawo odstąpić od umowy w ciągu 14 dni.', rights);
+  assert.equal(detectEntity('Sprzedawcą jest Przykład Kowalski spółka komandytowa z siedzibą w Warszawie, KRS 0000123456').form.name, 'sp.k.');
+  assert.equal(detectEntity('Sprzedawcą jest Przykład spółka komandytowo-akcyjna z siedzibą w Warszawie, KRS 0000123456').form.name, 'S.K.A.');
+  assert.equal(detectEntity('Przykład Sp. k., ul. Prosta 1, NIP 1234567890').form.name, 'sp.k.');
 });
 
 test('a page drawn on a canvas is reported as unreadable, not as missing', () => {

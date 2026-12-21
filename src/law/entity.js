@@ -10,7 +10,10 @@ export const FORMS = [
   { name: 'prosta spółka akcyjna', re: /prost\p{L}* spółk\p{L}* akcyjn\p{L}*|(?<![A-Za-z.])P\.S\.A\.(?![A-Za-z])/u, pl: true, krs: true, capital: false },
   // "Spółka Akcyjna" and "SPÓŁKA AKCYJNA" in headers; a bare "SA" only right before the company data ("PZU SA z siedzibą").
   { name: 'S.A.', re: /(?<![Pp]rost\p{L}* )(?:[Ss]półk\p{L}*|SPÓŁK\p{L}*) (?:[Aa]kcyjn\p{L}*|AKCYJN\p{L}*)|(?<![A-Za-z.])S\.A\.(?![A-Za-z])|(?<![\p{L}.])SA(?=,?\s+(?:z siedzibą|KRS|NIP|REGON|ul\.))/u, pl: true, krs: true, capital: true },
-  { name: 'sp.k. / S.K.A.', re: /\bsp\.\s?k\.|spółk\p{L}* komandytow\p{L}*|\bS\.K\.A\./iu, pl: true, krs: true },
+  // A limited partnership (sp.k., art. 102-124 KSH) is not a S.K.A. (art. 125-150): only the S.K.A. must give company
+  // data on its website (art. 127 § 5) under the art. 595 KSH fine.
+  { name: 'S.K.A.', re: /\bS\.K\.A\.|spółk\p{L}* komandytowo-akcyjn\p{L}*/iu, pl: true, krs: true },
+  { name: 'sp.k.', re: /\bsp\.\s?k\.|spółk\p{L}* komandytow(?!o-)\p{L}*/iu, pl: true, krs: true },
   { name: 'sp.j.', re: /\bsp\.\s?j\.|spółk\p{L}* jawn\p{L}*/iu, pl: true, krs: true },
   { name: 'spółka partnerska', re: /spółk\p{L}* partnersk\p{L}*|\bsp\.\s?p\./iu, pl: true, krs: true },
   { name: 'fundacja / stowarzyszenie', re: /\bfundacj[aię]\b|\bstowarzyszeni[ea]\b/iu, pl: true, krs: true },
