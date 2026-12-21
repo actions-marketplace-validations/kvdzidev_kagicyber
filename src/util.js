@@ -320,10 +320,13 @@ export const PLAIN_EN = {
 
 export const PRIVACY_WORDS = {
   controller: 'verantwoordelijk(e)? (voor|is)|is verantwoordelijk|personuppgiftsansvarig|dataansvarlig|behandlingsansvarlig|rekisterinpitäjä|vastutav töötleja|správce (osobních )?údajů|prevádzkovateľ|operatorul|υπεύθυνος επεξεργασίας|adatkezelő',
-  purposes: 'aux fins|à des fins|pourquoi collectons|why (do )?we (collect|process)|how we use (your|the)|wofür wir|para qué (usamos|utilizamos|tratamos)|per quali finalità|waarvoor (we|wij) |formål|ändamål|tarkoitu|účel|eesmärk|scopul|σκοπ|célj',
+  // Polish policies in plain language give the purpose without the word "cel": "Robimy to, aby odpowiedzieć",
+  // "Dane te są potrzebne, aby wyświetlić stronę", "Po co przetwarzamy dane".
+  purposes: 'w jakim celu|po co (przetwarzamy|zbieramy|wykorzystujemy|używamy)|do czego (wykorzystujemy|używamy|służą)|(robimy|przetwarzamy|zbieramy|wykorzystujemy|używamy) (to|je|ich|dane|twoje dane)[^.]{0,40}?,? (aby|żeby|by)\\s|(dane|informacje) (te )?(są )?(nam )?potrzebne,? (aby|żeby|by|do)\\s|aux fins|à des fins|pourquoi collectons|why (do )?we (collect|process)|how we use (your|the)|wofür wir|para qué (usamos|utilizamos|tratamos)|per quali finalità|waarvoor (we|wij) |formål|ändamål|tarkoitu|účel|eesmärk|scopul|σκοπ|célj',
   basis: 'grondslag|retsgrundlag|rättslig grund|rettslig grunnlag|oikeusperuste|käsittelyperuste|právní (základ|titul)|právny základ|õiguslik alus|temeiul? legal|νομική βάση|jogalap',
   retention: 'opbevar|lagras|lagres|lagrer|säilyt|uchováv|doba uložení|säilit|păstr|διατήρ|megőrz',
-  rights: 'droits? d.accès|vous (avez|disposez) (le|du|d.un) droit|you have the right|sie haben das recht|tiene(s)? (el )?derecho|hai il diritto|ha il diritto|u heeft (het )?recht|tem o direito|dine rettigheder|dine rettigheter|dina rättigheter|oikeutesi|rekisteröidyn oikeudet|vaše práva|právo na přístup|teie õigused|drepturile|δικαιώματ|jogai',
+  // Polish: a "Twoje prawa" heading, "Masz prawo do:" followed by a list, or the list items themselves.
+  rights: 'twoje prawa|masz prawo (do\\s*:|do (dostępu|sprostowania|usunięcia|ograniczenia|przenoszenia|sprzeciwu|wniesienia skargi|żądania)|żądać)|przysługuj\\p{L}* (ci|pani|panu|państwu) (następujące )?prawa|sprostowani[ae] (swoich |twoich )?danych|droits? d.accès|vous (avez|disposez) (le|du|d.un) droit|you have the right|sie haben das recht|tiene(s)? (el )?derecho|hai il diritto|ha il diritto|u heeft (het )?recht|tem o direito|dine rettigheder|dine rettigheter|dina rättigheter|oikeutesi|rekisteröidyn oikeudet|vaše práva|právo na přístup|teie õigused|drepturile|δικαιώματ|jogai',
   complaint: 'klacht|klage|klagomål|valitus|stížnost|sťažnosť|kaebus|plângere|καταγγελία|panasz|datatilsynet|integritetsskyddsmyndigheten|tietosuojavaltuutet|andmekaitse|ÚOOÚ|ANSPDCP|Αρχή Προστασίας|NAIH|Datenschutzbehörde|EDÖB|\\bAPD\\b|\\bGBA\\b|\\bCNPD\\b',
   recipients: 'qui a accès|who has access|wer hat zugriff|partag\\p{L}* vos (informations|données)|share your (personal )?(data|information)|transmettre les informations|derden|verwerker|modtager|mottaker|mottagare|vastaanottaj|příjemc|príjemc|vastuvõtja|destinatar|αποδέκτ|címzett|third part(y|ies)|weitergabe|sous-traitant|encargado del tratamiento|responsabil\\p{L}* del trattamento',
 };
@@ -331,7 +334,7 @@ const PRIVACY_ITEMS = [
   new RegExp(`controller|administrator|verantwortlich|responsable|titolare|verwerkingsverantwoordelijke|operated by|we are|${PRIVACY_WORDS.controller}`, 'iu'),
   new RegExp(`purpose|cel(u|ach)? przetwarzania|zweck|finalit|propósito|doel(einden)?\\b|finalidade|${PRIVACY_WORDS.purposes}`, 'iu'),
   new RegExp(`legal basis|lawful basis|legitimate interest|podstaw|rechtsgrundlage|base (légale|juridique|jurídica|giuridica|legal)|${PRIVACY_WORDS.basis}`, 'iu'),
-  new RegExp(`retention|retain|how long|przechowyw|speicherdauer|aufbewahr|conservation|conservación|conservazione|bewaartermijn|bewaren|${PRIVACY_WORDS.retention}`, 'iu'),
+  new RegExp(`retention|retain|how long|przechowyw|przechowuj|speicherdauer|aufbewahr|conservation|conservación|conservazione|bewaartermijn|bewaren|${PRIVACY_WORDS.retention}`, 'iu'),
   new RegExp(`your rights|right (of|to) access|prawo do|ihre rechte|vos droits|sus derechos|i tuoi diritti|uw rechten|seus direitos|${PRIVACY_WORDS.rights}`, 'iu'),
   new RegExp(`supervisory authority|complain|skarg|beschwerde|réclamation|reclamación|reclamo|UODO|CNIL|ICO\\b|${PRIVACY_WORDS.complaint}`, 'iu'),
   new RegExp(`recipient|odbiorc|empfänger|destinataire|destinatari|ontvanger|processors?\\b|${PLAIN_EN.recipients}|${PRIVACY_WORDS.recipients}`, 'iu'),
